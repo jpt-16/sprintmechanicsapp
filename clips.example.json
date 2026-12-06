@@ -1,0 +1,8 @@
+{
+  "clips": [
+    {"name": "athlete1_run1", "labels": "labels/athlete1_run1.json",
+     "keypoints": "runs/athlete1_run1/keypoints.npz", "meters_per_pixel": 0.0042},
+    {"name": "athlete2_run1", "labels": "labels/athlete2_run1.json",
+     "keypoints": "runs/athlete2_run1/keypoints.npz", "meters_per_pixel": 0.0039}
+  ]
+}

@@ -1,0 +1,11 @@
+__pycache__/
+.pytest_cache/
+*.pyc
+# footage and pose outputs are large and personal (athletes, possibly minors): keep them out of git
+*.mp4
+*.mov
+*.MOV
+*.avi
+out/
+runs/
+labels_repeat/

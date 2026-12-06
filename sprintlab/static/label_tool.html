@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>sprintlab label tool</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#14171c; --panel:#1d2229; --line:#323a45; --text:#e6e9ee; --dim:#8b95a5;
+          --L:#4aa3ff; --R:#ffa24a; --ok:#58c27d; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; background:var(--bg); color:var(--text);
+               font:14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  #app { display:grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr auto; height:100%; }
+  header { grid-column:1/3; display:flex; gap:16px; align-items:center; padding:8px 14px;
+           background:var(--panel); border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header b { font-weight:600; }
+  .dim { color:var(--dim); }
+  .side-btn { border:1px solid var(--line); background:transparent; color:var(--text); padding:3px 14px;
+              border-radius:6px; cursor:pointer; font:inherit; }
+  .side-btn[aria-pressed="true"][data-side="L"] { background:var(--L); color:#04121f; border-color:var(--L); }
+  .side-btn[aria-pressed="true"][data-side="R"] { background:var(--R); color:#201000; border-color:var(--R); }
+  #stage { position:relative; overflow:hidden; background:#000; cursor:grab; }
+  #stage.drag { cursor:grabbing; }
+  #view { position:absolute; left:0; top:0; transform-origin:0 0; image-rendering:auto; }
+  #hud { position:absolute; left:10px; bottom:10px; background:rgba(0,0,0,.65); padding:4px 10px;
+         border-radius:6px; font-variant-numeric:tabular-nums; pointer-events:none; }
+  aside { background:var(--panel); border-left:1px solid var(--line); overflow:auto; padding:10px; }
+  aside h3 { margin:6px 0; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
+  .row { display:flex; align-items:center; gap:8px; padding:3px 6px; border-radius:5px; cursor:pointer; }
+  .row:hover { background:#272e38; }
+  .row.here { outline:1px solid var(--text); }
+  .dot { width:9px; height:9px; border-radius:50%; flex:none; }
+  .dot.L { background:var(--L); } .dot.R { background:var(--R); }
+  .row .x { margin-left:auto; color:var(--dim); border:0; background:none; cursor:pointer; font-size:16px; }
+  .row .x:hover { color:var(--bad); }
+  #timeline { grid-column:1/3; background:var(--panel); border-top:1px solid var(--line); padding:6px 14px 10px; }
+  #tl { width:100%; height:46px; display:block; cursor:pointer; }
+  #problems { color:var(--bad); font-size:13px; margin:6px 0; }
+  #status { margin-left:auto; color:var(--dim); }
+  #status.ok { color:var(--ok); } #status.err { color:var(--bad); }
+  details { margin-top:10px; color:var(--dim); font-size:13px; }
+  kbd { background:#2b333d; border:1px solid var(--line); border-bottom-width:2px; border-radius:4px;
+        padding:0 5px; font:12px ui-monospace, monospace; color:var(--text); }
+  textarea { width:100%; height:60px; background:#111419; color:var(--text); border:1px solid var(--line);
+             border-radius:6px; padding:6px; font:inherit; }
+  label { user-select:none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b id="name">loading…</b>
+    <span>frame <b id="fnum" data-testid="frame">0</b> / <span id="ftotal">0</span></span>
+    <span class="dim" id="ftime"></span>
+    <span>foot:
+      <button class="side-btn" data-side="L" aria-pressed="true" title="key 1">L</button>
+      <button class="side-btn" data-side="R" aria-pressed="false" title="key 2">R</button>
+    </span>
+    <label><input type="checkbox" id="autoswitch" checked> switch foot after toe-off</label>
+    <span id="status">&nbsp;</span>
+  </header>
+
+  <div id="stage"><canvas id="view"></canvas><div id="hud"></div></div>
+
+  <aside>
+    <h3>Contacts</h3>
+    <div id="contacts" data-testid="contacts"></div>
+    <div id="problems" data-testid="problems"></div>
+    <h3>Notes</h3>
+    <textarea id="notes" placeholder="blur, occlusion, anything odd about this clip"></textarea>
+    <details open>
+      <summary>Keys</summary>
+      <p><kbd>←</kbd> <kbd>→</kbd> one frame &nbsp; <kbd>Shift</kbd>+arrow ten &nbsp; <kbd>Home</kbd>/<kbd>End</kbd></p>
+      <p><kbd>1</kbd> left foot &nbsp; <kbd>2</kbd> right foot</p>
+      <p><kbd>T</kbd> mark touchdown (first frame in contact)<br>
+         <kbd>O</kbd> mark toe-off (first frame in the air)<br>
+         press again on the same frame to remove it</p>
+      <p>wheel = zoom, drag = pan, <kbd>F</kbd> = fit view</p>
+    </details>
+  </aside>
+
+  <div id="timeline"><canvas id="tl"></canvas></div>
+</div>
+
+<script>
+"use strict";
+let info = null, marks = [], notes = "", frame = 0, side = "L", direction = 1;
+let zoom = 1, panX = 0, panY = 0;
+const $ = (id) => document.getElementById(id);
+const view = $("view"), ctx = view.getContext("2d"), stage = $("stage");
+const tl = $("tl"), tctx = tl.getContext("2d");
+const COL = { L: "#4aa3ff", R: "#ffa24a" };
+const imgCache = new Map();   // frame -> Promise<ImageBitmap>
+let saveTimer = null, drawToken = 0;
+
+function loadFrame(i) {
+  if (i < 0 || i >= info.n_frames) return null;
+  if (!imgCache.has(i)) {
+    imgCache.set(i, fetch(`/frame/${i}.jpg`).then(r => { if (!r.ok) throw new Error("frame " + i); return r.blob(); })
+                                           .then(createImageBitmap));
+    if (imgCache.size > 80) imgCache.delete(imgCache.keys().next().value);
+  }
+  return imgCache.get(i);
+}
+
+async function show(i) {
+  frame = Math.max(0, Math.min(info.n_frames - 1, i));
+  const token = ++drawToken;
+  $("fnum").textContent = frame;
+  $("ftime").textContent = (frame / info.fps).toFixed(4) + " s";
+  const bmp = await loadFrame(frame);
+  if (token !== drawToken || !bmp) return;
+  if (view.width !== bmp.width) { view.width = bmp.width; view.height = bmp.height; fit(); }
+  ctx.drawImage(bmp, 0, 0);
+  for (let k = 1; k <= 6; k++) loadFrame(frame + direction * k);   // prefetch ahead
+  render();
+}
+
+function fit() {
+  const s = Math.min(stage.clientWidth / view.width, stage.clientHeight / view.height);
+  zoom = s; panX = (stage.clientWidth - view.width * s) / 2; panY = (stage.clientHeight - view.height * s) / 2;
+  applyView();
+}
+function applyView() { view.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`; }
+
+// ---- marks -------------------------------------------------------------
+function contactsOf() {
+  const out = [];
+  for (const s of ["L", "R"]) {
+    const seq = marks.filter(m => m.side === s).sort((a, b) => a.frame - b.frame || (a.kind === "touchdown" ? -1 : 1));
+    let td = null;
+    for (const m of seq) {
+      if (m.kind === "touchdown") td = m.frame;
+      else if (td !== null && m.frame > td) { out.push({ side: s, td, to: m.frame }); td = null; }
+    }
+  }
+  return out.sort((a, b) => a.td - b.td);
+}
+
+function toggleMark(kind) {
+  const i = marks.findIndex(m => m.side === side && m.kind === kind && m.frame === frame);
+  if (i >= 0) marks.splice(i, 1);
+  else {
+    marks.push({ side, kind, frame });
+    if (kind === "toe_off" && $("autoswitch").checked) setSide(side === "L" ? "R" : "L");
+  }
+  changed();
+}
+
+function setSide(s) {
+  side = s;
+  document.querySelectorAll(".side-btn").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.side === s)));
+  render();
+}
+
+function changed() {
+  render();
+  $("status").className = ""; $("status").textContent = "saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(save, 150);
+}
+
+async function save() {
+  try {
+    const r = await fetch("/api/labels", { method: "POST", body: JSON.stringify({ marks, notes }) });
+    if (!r.ok) throw new Error(await r.text());
+    const out = await r.json();
+    $("status").className = "ok"; $("status").textContent = `saved · ${out.contacts} contacts`;
+    $("problems").textContent = out.problems.join("\n");
+    $("problems").style.whiteSpace = "pre-line";
+  } catch (e) { $("status").className = "err"; $("status").textContent = "SAVE FAILED: " + e.message; }
+}
+
+// ---- drawing -----------------------------------------------------------
+function render() {
+  const here = marks.filter(m => m.frame === frame).map(m => `${m.side} ${m.kind === "touchdown" ? "touchdown" : "toe-off"}`);
+  $("hud").textContent = `foot ${side}` + (here.length ? "  ·  marked here: " + here.join(", ") : "");
+
+  const cs = contactsOf(), box = $("contacts");
+  box.innerHTML = "";
+  const rows = marks.slice().sort((a, b) => a.frame - b.frame || (a.side < b.side ? -1 : 1));
+  for (const m of rows) {
+    const d = document.createElement("div");
+    d.className = "row" + (m.frame === frame ? " here" : "");
+    const c = m.kind === "toe_off" ? cs.find(c => c.side === m.side && c.to === m.frame) : null;
+    d.innerHTML = `<span class="dot ${m.side}"></span><span>${m.side} ${m.kind === "touchdown" ? "TD" : "TO"} <b>${m.frame}</b></span>` +
+      (c ? `<span class="dim">GCT ${((c.to - c.td) / info.fps * 1000).toFixed(0)} ms (${c.to - c.td} fr)</span>` : "") +
+      `<button class="x" title="remove">×</button>`;
+    d.onclick = () => show(m.frame);
+    d.querySelector(".x").onclick = (e) => { e.stopPropagation(); marks.splice(marks.indexOf(m), 1); changed(); };
+    box.appendChild(d);
+  }
+  if (!rows.length) box.innerHTML = '<span class="dim">no marks yet</span>';
+  drawTimeline();
+}
+
+function drawTimeline() {
+  const w = tl.clientWidth, h = tl.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (tl.width !== w * dpr) { tl.width = w * dpr; tl.height = h * dpr; }
+  tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  tctx.clearRect(0, 0, w, h);
+  const x = (f) => (f + 0.5) / info.n_frames * w;
+  tctx.strokeStyle = "#323a45"; tctx.beginPath(); tctx.moveTo(0, h / 2); tctx.lineTo(w, h / 2); tctx.stroke();
+  for (const c of contactsOf()) {                       // shaded stance spans
+    tctx.fillStyle = COL[c.side] + "55";
+    const y0 = c.side === "L" ? 4 : h / 2, y1 = h / 2 - 4;
+    tctx.fillRect(x(c.td), c.side === "L" ? 4 : h / 2 + 1, Math.max(2, x(c.to) - x(c.td)), h / 2 - 5);
+  }
+  for (const m of marks) {
+    tctx.fillStyle = COL[m.side];
+    const y = m.side === "L" ? 4 : h / 2 + 1;
+    tctx.fillRect(x(m.frame) - 1, y, 2, h / 2 - 5);
+    if (m.kind === "toe_off") { tctx.fillStyle = "#14171c"; tctx.fillRect(x(m.frame) - 0.5, y + 4, 1, h / 2 - 13); }
+  }
+  tctx.fillStyle = "#e6e9ee"; tctx.fillRect(x(frame) - 1, 0, 2, h);
+}
+
+// ---- input -------------------------------------------------------------
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const step = e.shiftKey ? 10 : 1;
+  const k = e.key;
+  if (k === "ArrowRight") { direction = 1; show(frame + step); }
+  else if (k === "ArrowLeft") { direction = -1; show(frame - step); }
+  else if (k === "Home") show(0);
+  else if (k === "End") show(info.n_frames - 1);
+  else if (k === "1") setSide("L");
+  else if (k === "2") setSide("R");
+  else if (k === "t" || k === "T") toggleMark("touchdown");
+  else if (k === "o" || k === "O") toggleMark("toe_off");
+  else if (k === "f" || k === "F") fit();
+  else return;
+  e.preventDefault();
+});
+document.querySelectorAll(".side-btn").forEach(b => b.onclick = () => setSide(b.dataset.side));
+$("notes").addEventListener("input", () => { notes = $("notes").value; changed(); });
+
+stage.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const f = Math.exp(-e.deltaY * 0.0015), nz = Math.max(0.1, Math.min(40, zoom * f));
+  panX = mx - (mx - panX) * nz / zoom; panY = my - (my - panY) * nz / zoom; zoom = nz; applyView();
+}, { passive: false });
+let drag = null;
+stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, px: panX, py: panY }; stage.classList.add("drag"); stage.setPointerCapture(e.pointerId); });
+stage.addEventListener("pointermove", (e) => { if (drag) { panX = drag.px + e.clientX - drag.x; panY = drag.py + e.clientY - drag.y; applyView(); } });
+stage.addEventListener("pointerup", () => { drag = null; stage.classList.remove("drag"); });
+
+function seekFromTimeline(e) { const r = tl.getBoundingClientRect(); show(Math.floor((e.clientX - r.left) / r.width * info.n_frames)); }
+let tlDown = false;
+tl.addEventListener("pointerdown", (e) => { tlDown = true; tl.setPointerCapture(e.pointerId); seekFromTimeline(e); });
+tl.addEventListener("pointermove", (e) => { if (tlDown) seekFromTimeline(e); });
+tl.addEventListener("pointerup", () => { tlDown = false; });
+window.addEventListener("resize", () => { fit(); drawTimeline(); });
+
+(async function init() {
+  info = await (await fetch("/api/info")).json();
+  marks = info.marks; notes = info.notes;
+  $("name").textContent = info.name;
+  $("ftotal").textContent = info.n_frames - 1;
+  $("notes").value = notes;
+  $("problems").textContent = info.problems.join("\n"); $("problems").style.whiteSpace = "pre-line";
+  document.title = "label · " + info.name;
+  await show(0);
+})();
+</script>
+</body>
+</html>

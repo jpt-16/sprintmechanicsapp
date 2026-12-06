@@ -1,0 +1,6 @@
+numpy
+scipy
+opencv-python
+rtmlib
+onnxruntime      # use onnxruntime-gpu instead on an NVIDIA GPU
+pytest
