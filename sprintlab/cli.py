@@ -61,6 +61,9 @@ def analyze_keypoints(kp, conf, fps, mpp, filter_method="butter", cutoff_hz=15.0
 def write_outputs(out_dir, result, fps, mpp):
     os.makedirs(out_dir, exist_ok=True)
     rows = result["rows"]
+    if result.get("quality"):
+        with open(os.path.join(out_dir, "quality.json"), "w") as f:
+            json.dump(result["quality"], f, indent=2)
     with open(os.path.join(out_dir, "metrics.json"), "w") as f:
         json.dump({"fps": fps, "meters_per_pixel": mpp, "summary": result["summary"],
                    "warnings": result["warnings"], "steps": rows}, f, indent=2)
@@ -126,7 +129,23 @@ def main(argv=None):
         os.makedirs(a.out_dir, exist_ok=True)
         save_keypoints(os.path.join(a.out_dir, "keypoints.npz"), kp, conf, info)
 
+    quality = {"pose": None, "video": rep.to_dict() if (not a.skip_check and not a.keypoints_in) else None}
+    if not a.skip_check:
+        from .posecheck import check_pose
+
+        pm, pissues = check_pose(kp, conf, info.height)
+        quality["pose"] = {"metrics": pm, "issues": [i.__dict__ for i in pissues]}
+        for i in pissues:
+            print(f"  [{i.severity}] {i.message}")
+        if any(i.severity == "reject" for i in pissues) and not a.force:
+            os.makedirs(a.out_dir, exist_ok=True)
+            with open(os.path.join(a.out_dir, "quality.json"), "w") as f:
+                json.dump(quality, f, indent=2)
+            print("Not analysing this clip (see above). Pass --force to override.")
+            raise SystemExit(2)
+
     result = analyze_keypoints(kp, conf, info.fps, mpp, a.filter, a.cutoff, a.direction)
+    result["quality"] = quality
     write_outputs(a.out_dir, result, info.fps, mpp)
 
     if not a.no_render:

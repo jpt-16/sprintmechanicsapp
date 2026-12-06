@@ -55,3 +55,35 @@ def test_cli_stops_on_a_rejected_clip_before_running_pose(tmp_path, capsys):
     out = capsys.readouterr().out
     assert "REJECT" in out and "camera moved" in out and "Not analysing" in out
     assert not os.path.exists(tmp_path / "o" / "keypoints.npz")   # pose never ran
+
+
+def test_cli_stops_on_head_on_keypoints_and_force_overrides(tmp_path, capsys):
+    cv2 = pytest.importorskip("cv2")
+    import json
+
+    import numpy as np
+
+    from sprintlab.keypoints import L_SHOULDER, R_SHOULDER
+    from sprintlab.pose import VideoInfo, save_keypoints
+
+    kp, conf, _ = make_sprint(fps=240, duration=1.0)
+    kp[:, L_SHOULDER, 0] -= 90
+    kp[:, R_SHOULDER, 0] += 90
+    T = kp.shape[0]
+    video = str(tmp_path / "blank.mp4")
+    w = cv2.VideoWriter(video, cv2.VideoWriter_fourcc(*"mp4v"), 240, (640, 1080))
+    for _ in range(T):
+        w.write(np.zeros((1080, 640, 3), np.uint8))
+    w.release()
+    kfile = str(tmp_path / "kp.npz")
+    save_keypoints(kfile, kp, conf, VideoInfo(240.0, T, 640, 1080, 0))
+    out = str(tmp_path / "out")
+    args = [video, "--meters-per-pixel", str(MPP), "--keypoints-in", kfile, "--out-dir", out, "--no-render"]
+    with pytest.raises(SystemExit) as e:
+        main(args)
+    assert e.value.code == 2 and "facing the camera" in capsys.readouterr().out
+    q = json.load(open(os.path.join(out, "quality.json")))
+    assert any(i["code"] == "not_side_on" for i in q["pose"]["issues"])
+    assert not os.path.exists(os.path.join(out, "metrics.json"))
+    main(args + ["--force"])                                   # explicit override still works
+    assert os.path.exists(os.path.join(out, "metrics.json"))

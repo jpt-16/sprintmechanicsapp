@@ -67,6 +67,59 @@ def _pelvis_xy(person_kpts: np.ndarray) -> np.ndarray:
     return (person_kpts[L_HIP] + person_kpts[R_HIP]) / 2.0
 
 
+def select_athlete(per_frame, max_gap: int = 10, jump_heights: float = 1.5):
+    """Pick the athlete out of everyone detected, as one track through the clip.
+
+    per_frame: list of (kp (P,26,2), conf (P,26)), P varying by frame. People are linked
+    frame to frame by nearest pelvis (a jump bigger than ``jump_heights`` body heights, or a
+    gap longer than ``max_gap`` frames, starts a new track). The athlete is the track whose
+    pelvis travels furthest across the image, weighted by how much of the clip it covers: a
+    sprinter crosses the frame, a coach or teammate standing nearby does not. This replaces
+    "most confident person in the first frame", which picked bystanders.
+
+    Returns kp (T,26,2) and conf (T,26); frames without the athlete are NaN / zero confidence.
+    """
+    T = len(per_frame)
+    tracks = []  # each: {"t": [...], "p": [...], "pel": [...]}
+    for t, (k, s) in enumerate(per_frame):
+        if len(k) == 0:
+            continue
+        pel = np.array([_pelvis_xy(p) for p in k])
+        height = np.array([np.ptp(p[:, 1]) for p in k])
+        cand = []
+        for ti, tr in enumerate(tracks):
+            if t - tr["t"][-1] > max_gap:
+                continue
+            d = np.linalg.norm(pel - tr["pel"][-1], axis=1)
+            for pi in range(len(k)):
+                if d[pi] <= jump_heights * max(height[pi], 20.0):  # 20 px floor for degenerate detections
+                    cand.append((d[pi], ti, pi))
+        used_t, used_p = set(), set()
+        for _d, ti, pi in sorted(cand):
+            if ti in used_t or pi in used_p:
+                continue
+            tr = tracks[ti]
+            tr["t"].append(t); tr["p"].append(pi); tr["pel"].append(pel[pi])
+            used_t.add(ti); used_p.add(pi)
+        for pi in range(len(k)):
+            if pi not in used_p:
+                tracks.append({"t": [t], "p": [pi], "pel": [pel[pi]]})
+    kp = np.full((T, NUM_KEYPOINTS, 2), np.nan)
+    conf = np.zeros((T, NUM_KEYPOINTS))
+    if not tracks:
+        return kp, conf
+
+    def score(tr):
+        xs = np.array([q[0] for q in tr["pel"]])
+        mean_conf = np.mean([per_frame[t][1][p].mean() for t, p in zip(tr["t"], tr["p"])])
+        return (float(np.ptp(xs)) * len(tr["t"]) / T, mean_conf)
+
+    best = max(tracks, key=score)
+    for t, p in zip(best["t"], best["p"]):
+        kp[t], conf[t] = per_frame[t][0][p], per_frame[t][1][p]
+    return kp, conf
+
+
 def run_rtmpose(video_path: str, info: VideoInfo, start_s: float = 0.0, end_s: float | None = None,
                 mode: str = "balanced", device: str = "cpu", backend: str = "onnxruntime",
                 start_frame: int | None = None, end_frame: int | None = None):
@@ -84,24 +137,14 @@ def run_rtmpose(video_path: str, info: VideoInfo, start_s: float = 0.0, end_s: f
     model = BodyWithFeet(mode=mode, to_openpose=False, backend=backend, device=device)
     start = start_frame if start_frame is not None else int(round(start_s * info.fps))
     end = end_frame if end_frame is not None else (None if end_s is None else int(round(end_s * info.fps)))
-    kps, confs = [], []
-    last_pelvis = None
+    per_frame = []
     for _i, frame in read_frames(video_path, start, end):
         k, s = model(frame)  # k: (P, 26, 2), s: (P, 26)
-        if len(k) == 0:
-            kps.append(np.full((NUM_KEYPOINTS, 2), np.nan))
-            confs.append(np.zeros(NUM_KEYPOINTS))
-            continue
-        if last_pelvis is None:
-            pick = int(np.argmax(s.mean(axis=1)))
-        else:  # keep following the same athlete: nearest pelvis to the previous frame
-            d = [np.linalg.norm(_pelvis_xy(p) - last_pelvis) for p in k]
-            pick = int(np.argmin(d))
-        last_pelvis = _pelvis_xy(k[pick])
-        kps.append(k[pick])
-        confs.append(s[pick])
+        per_frame.append((np.asarray(k, float).reshape(-1, NUM_KEYPOINTS, 2),
+                          np.asarray(s, float).reshape(-1, NUM_KEYPOINTS)))
+    kp, conf = select_athlete(per_frame)
     info.start_frame = start
-    return np.asarray(kps, dtype=np.float64), np.asarray(confs, dtype=np.float64), info
+    return kp, conf, info
 
 
 def save_keypoints(path: str, kp: np.ndarray, conf: np.ndarray, info: VideoInfo) -> None:
