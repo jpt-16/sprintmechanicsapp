@@ -1,0 +1,39 @@
+:root{--ink:#0F1B26;--mute:#4B5B6B;--line:#D5DDE4;--hair:#E4EAEF;--bg:#F2F5F7;--blue:#1F63D6;--orange:#F26B21;--ok:#137A52;--warn:#B26A00;--bad:#B3261E}
+*{box-sizing:border-box}
+html,body{margin:0;background:#E4EAEF;color:var(--ink);font-family:system-ui,-apple-system,'SF Pro Text','Segoe UI',sans-serif;font-size:16px;line-height:1.4;-webkit-text-size-adjust:100%}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.shell{position:relative;max-width:480px;min-height:100dvh;margin:0 auto;background:var(--bg)}
+.page{padding:max(20px,env(safe-area-inset-top)) 20px calc(110px + env(safe-area-inset-bottom))}
+h1{margin:0 0 6px;font-size:30px;line-height:1.05;letter-spacing:-.03em}
+h2{margin:22px 0 8px;font-size:20px;letter-spacing:-.02em}
+p{margin:0 0 14px;color:var(--mute)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.row{display:flex;gap:12px;padding:14px 16px;border-top:1px solid var(--hair)}.row:first-child{border-top:0}
+.btn{display:block;width:100%;min-height:52px;margin-top:12px;border:0;border-radius:14px;background:var(--ink);color:#fff;font-size:17px;font-weight:600;text-align:center}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid #C3CDD6}
+.btn[disabled]{opacity:.45;cursor:default}
+.link{border:0;background:none;padding:6px 0;min-height:44px;color:var(--blue);font-weight:600}
+.pill{flex:none;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#E6EDF3;color:#2B3A48}
+.note{padding:14px 16px;border-radius:16px;background:#FFF4E5;border:1px solid #E8C27A;color:#5A3A00;margin-top:16px;font-size:15px}
+.note.bad{background:#FDECEA;border-color:#E9A7A2;color:#6B1710}
+.bar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:480px;z-index:4;display:flex;padding:8px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:1px solid rgba(255,255,255,.6)}
+.bar button{flex:1;min-height:52px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:#6B7B8B;font-size:12px;font-weight:600}
+.bar button[aria-current=page]{color:var(--ink)}
+@media (prefers-reduced-transparency:reduce){.bar{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none}}
+.frame{position:relative;border-radius:16px;overflow:hidden;background:#0F1B26;touch-action:none;user-select:none}
+.frame img{display:block;width:100%;height:auto;pointer-events:none}
+.pin{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:grab}
+.pin i{width:18px;height:18px;border-radius:50%;background:var(--orange);border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.seg{display:flex;gap:8px;margin-top:16px}
+.seg button{flex:1;min-height:56px;border-radius:12px;border:2px solid var(--line);background:transparent;font-weight:600;line-height:1.2}
+.seg button[aria-checked=true]{border-color:var(--ink);background:#fff}
+.metric{display:flex;width:100%;align-items:center;gap:12px;padding:12px 16px;border:0;border-top:1px solid var(--hair);background:transparent;text-align:left;min-height:60px}
+.metric:first-child{border-top:0}
+.num{font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.scrim{position:fixed;inset:0;z-index:8;background:rgba(15,27,38,.45)}
+.sheet{position:fixed;left:50%;bottom:0;width:100%;max-width:480px;z-index:9;background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(15,27,38,.25);padding:14px 20px calc(24px + env(safe-area-inset-bottom));transform:translate(-50%,0);transition:transform .32s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion:reduce){.sheet{transition:none}button:active{transform:none}}
+.prog{height:8px;border-radius:4px;background:var(--hair);overflow:hidden;margin-top:12px}.prog>div{height:100%;background:var(--ink);transition:width .2s}

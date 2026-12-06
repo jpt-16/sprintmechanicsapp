@@ -59,6 +59,19 @@ uvicorn speedlens_api.app:create_app --factory   # set SPEEDLENS_API_KEY; no use
 Endpoints: `POST /api/clips` (upload + check), `GET /api/clips/{id}/frame?index=`, `POST /api/clips/{id}/analyze`
 (cone marks + distance), `GET /api/clips/{id}/result`, `DELETE /api/clips/{id}`.
 
+## Web app (phone-first)
+
+```bash
+cd web && cp .env.example .env.local && npm install
+npm run dev            # http://localhost:3000, proxies /api/* to the Python API (SPEEDLENS_API_URL)
+npm test && npm run typecheck
+```
+
+Flow: film guide, upload and clip check, mark two cones on a frame, analysis, results. Athletes and Library
+are previews only: no accounts, storage or coach-reviewed flags exist yet, and the results screen shows no
+flags or coaching advice. The clip is deleted from the server when the user finishes. Checked end to end in a
+mobile browser against synthetic clips and a fake pose model only, not on real footage.
+
 ## Filming rules (the math assumes all of these)
 
 - Phone on a tripod, level, perpendicular to the running lane. Not panning.
