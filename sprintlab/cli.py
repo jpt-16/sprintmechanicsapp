@@ -19,7 +19,7 @@ import numpy as np
 
 from .events import detect_contacts, normalize_direction
 from .filters import smooth_keypoints
-from .metrics import calibration_from_reference, compute_step_metrics, summarize
+from .metrics import calibration_from_reference, compute_step_metrics, gate_by_fps, summarize
 from .pose import load_keypoints, probe_video, run_rtmpose, save_keypoints
 
 
@@ -41,8 +41,7 @@ def analyze_keypoints(kp, conf, fps, mpp, filter_method="butter", cutoff_hz=15.0
     else:
         ev_norm = norm
     contacts, debug = detect_contacts(ev_norm, fps, **(det_params or {}))
-    rows = compute_step_metrics(norm, contacts, fps, mpp)
-    summary = summarize(rows)
+    rows, summary = gate_by_fps(*(lambda r: (r, summarize(r)))(compute_step_metrics(norm, contacts, fps, mpp)), fps)
     warnings = []
     if fps < 100:
         warnings.append(f"fps={fps:.0f}: timing resolution is {1000 / fps:.0f} ms per frame, too "
@@ -87,6 +86,8 @@ def main(argv=None):
     p.add_argument("--direction", choices=["auto", "ltr", "rtl"], default="auto")
     p.add_argument("--device", default="cpu", help="cpu or cuda")
     p.add_argument("--mode", default="balanced", help="rtmlib mode: performance, balanced, lightweight")
+    p.add_argument("--skip-check", action="store_true", help="do not run the clip-quality gate")
+    p.add_argument("--force", action="store_true", help="analyse even if the gate rejects the clip")
     p.add_argument("--keypoints-in", help="reuse keypoints saved by an earlier run (skips pose)")
     p.add_argument("--out-dir", default="out")
     p.add_argument("--no-render", action="store_true")
@@ -100,11 +101,28 @@ def main(argv=None):
         mpp = calibration_from_reference(a.ref_pixels, a.ref_meters)
 
     info = probe_video(a.video, a.fps)
+    window = {}
+    if not a.skip_check and not a.keypoints_in:
+        from .clipcheck import check_clip
+
+        rep = check_clip(a.video)
+        print(f"clip check: {rep.level.upper()}  measured {rep.measured_fps:.1f} fps "
+              f"(file says {rep.nominal_fps:.1f}), {rep.width}x{rep.height}")
+        for i in rep.issues:
+            print(f"  [{i.severity}] {i.message}")
+        if rep.level == "reject" and not a.force:
+            print("Not analysing this clip. Film a new one, or pass --force to override "
+                  "(numbers from a rejected clip are not trustworthy).")
+            raise SystemExit(2)
+        if not a.fps and rep.measured_fps > 0:
+            info.fps = rep.measured_fps  # the file's real timing beats its nominal fps
+        if a.start == 0.0 and a.end is None and any(i.code == "partial_rate" for i in rep.issues):
+            window = {"start_frame": rep.usable_start, "end_frame": rep.usable_end + 1}
     if a.keypoints_in:
         kp, conf, saved = load_keypoints(a.keypoints_in)
         info.start_frame = saved.start_frame
     else:
-        kp, conf, info = run_rtmpose(a.video, info, a.start, a.end, a.mode, a.device)
+        kp, conf, info = run_rtmpose(a.video, info, a.start, a.end, a.mode, a.device, **window)
         os.makedirs(a.out_dir, exist_ok=True)
         save_keypoints(os.path.join(a.out_dir, "keypoints.npz"), kp, conf, info)
 
@@ -123,6 +141,9 @@ def main(argv=None):
               "shin_angle_td_deg", "overstride_m", "trunk_lean_td_deg"):
         if s.get(k):
             print(f"  {k:22s} mean {s[k]['mean']:.3f}  sd {s[k]['sd']:.3f}  (n={s[k]['n']})")
+    if s.get("mode") == "summary":
+        print(f"  run summary only ({s['timing_resolution_ms']:.0f} ms per frame): withheld "
+              + ", ".join(s["withheld"]))
     for w in result["warnings"]:
         print("WARNING:", w)
 

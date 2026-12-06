@@ -105,3 +105,36 @@ def summarize(rows: list[dict]) -> dict:
         l, r = np.mean(by_side["L"]), np.mean(by_side["R"])
         out["gct_asymmetry_pct"] = float(100.0 * abs(l - r) / ((l + r) / 2))
     return out
+
+
+# Metrics that depend on WHICH frame touchdown / toe-off falls on. One frame of error moves
+# them directly, so they are withheld when frames are too coarse. The rest are averages over
+# many steps (step frequency, step length, trunk lean) where per-step frame error averages out.
+# Which side of this line each metric belongs on is a design judgement, not yet measured.
+TIMING_SENSITIVE_ROW_KEYS = ("gct_s", "flight_before_s", "shin_angle_td_deg", "shin_angle_to_deg",
+                             "overstride_m", "overstride_pct_leg")
+TIMING_SENSITIVE_SUMMARY_KEYS = TIMING_SENSITIVE_ROW_KEYS + ("gct_asymmetry_pct",)
+MIN_FPS_FOR_CONTACT_METRICS = 120.0
+
+
+def gate_by_fps(rows: list[dict], summary: dict, fps: float, min_fps: float = MIN_FPS_FOR_CONTACT_METRICS):
+    """Withhold contact-timing metrics at low frame rates. Returns (rows, summary), new objects.
+
+    Adds summary["mode"] ("full" or "summary"), summary["timing_resolution_ms"] and, in
+    summary mode, summary["withheld"] listing what was removed, so a client can say why.
+    """
+    full = fps >= min_fps
+    new_rows = [dict(r) for r in rows]
+    new_sum = dict(summary)
+    new_sum["mode"] = "full" if full else "summary"
+    new_sum["timing_resolution_ms"] = 1000.0 / fps
+    if not full:
+        for r in new_rows:
+            for k in TIMING_SENSITIVE_ROW_KEYS:
+                if k in r:
+                    r[k] = None
+        for k in TIMING_SENSITIVE_SUMMARY_KEYS:
+            if k in new_sum:
+                new_sum[k] = None
+        new_sum["withheld"] = list(TIMING_SENSITIVE_SUMMARY_KEYS)
+    return new_rows, new_sum

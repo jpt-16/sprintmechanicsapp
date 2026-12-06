@@ -68,8 +68,13 @@ def _pelvis_xy(person_kpts: np.ndarray) -> np.ndarray:
 
 
 def run_rtmpose(video_path: str, info: VideoInfo, start_s: float = 0.0, end_s: float | None = None,
-                mode: str = "balanced", device: str = "cpu", backend: str = "onnxruntime"):
-    """Run pose estimation on a video segment. Returns (kp (T,26,2), conf (T,26), info)."""
+                mode: str = "balanced", device: str = "cpu", backend: str = "onnxruntime",
+                start_frame: int | None = None, end_frame: int | None = None):
+    """Run pose estimation on a video segment. Returns (kp (T,26,2), conf (T,26), info).
+
+    The window is given in seconds (converted with info.fps) or, preferably for variable-rate
+    files, as frame indices (start_frame inclusive, end_frame exclusive), which win if given.
+    """
     try:
         from rtmlib import BodyWithFeet
     except ImportError as e:  # pragma: no cover
@@ -77,8 +82,8 @@ def run_rtmpose(video_path: str, info: VideoInfo, start_s: float = 0.0, end_s: f
                          "(or onnxruntime-gpu for an NVIDIA GPU)") from e
 
     model = BodyWithFeet(mode=mode, to_openpose=False, backend=backend, device=device)
-    start = int(round(start_s * info.fps))
-    end = None if end_s is None else int(round(end_s * info.fps))
+    start = start_frame if start_frame is not None else int(round(start_s * info.fps))
+    end = end_frame if end_frame is not None else (None if end_s is None else int(round(end_s * info.fps)))
     kps, confs = [], []
     last_pelvis = None
     for _i, frame in read_frames(video_path, start, end):
