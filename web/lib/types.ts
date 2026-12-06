@@ -15,7 +15,11 @@ export type Summary = {
   gct_s?: Stat; flight_before_s?: Stat; step_freq_hz?: Stat; step_length_m?: Stat;
   shin_angle_td_deg?: Stat; overstride_m?: Stat; trunk_lean_td_deg?: Stat; gct_asymmetry_pct?: number | null;
 };
+export type AdviceItem = { title: string; cause?: string | null; cue?: string | null; drills?: { name: string; how: string }[] | null; reviewed_by?: string; reviewed_on?: string };
+export type Moment = { step: number; side: "L" | "R"; frame: number; time_s: number; hits: { id: string; metric: string; value: number; run_mean: number | null }[] };
+export type Advice = { items: Record<string, AdviceItem>; run: { id: string; metric: string; value: number }[]; moments: Moment[]; library_items: number };
 export type Result = {
+  advice?: Advice;
   fps: number; mode: "full" | "summary"; summary: Summary; steps: Step[]; warnings: string[];
   quality?: unknown; validation: { status: string }; disclaimer: string;
 };

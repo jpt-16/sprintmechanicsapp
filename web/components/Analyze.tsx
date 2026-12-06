@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { deleteClip, frameUrl, getJob, startAnalysis, uploadClip } from "@/lib/api";
-import { DISTANCES, LABELS, STRIP_W, calibrationProblem, metricRows, pointInRect, stripGeometry, toVideoPx, type Metric } from "@/lib/logic";
-import type { ClipReport, Issue, Job, Point, Result } from "@/lib/types";
+import { deleteClip, explainRun, frameUrl, getJob, startAnalysis, uploadClip } from "@/lib/api";
+import { DISTANCES, LABELS, fmtMetric, STRIP_W, calibrationProblem, metricRows, pointInRect, stripGeometry, toVideoPx, type Metric } from "@/lib/logic";
+import type { Advice, AdviceItem, ClipReport, Issue, Job, Moment, Point, Result } from "@/lib/types";
 
 const tone = (sev: string) => (sev === "reject" ? "var(--bad)" : sev === "warn" ? "var(--warn)" : "var(--ok)");
 
@@ -116,7 +116,7 @@ export function Failed({ message, onAgain }: { message: string; onAgain: () => v
   return <><h1>Something went wrong</h1><div className="note bad" role="alert">{message}</div><button className="btn" onClick={onAgain}>Try another clip</button></>;
 }
 
-export function Results({ res, onDone }: { res: Result; onDone: () => void }) {
+export function Results({ id, res, onDone }: { id: string; res: Result; onDone: () => void }) {
   const [open, setOpen] = useState<Metric | null>(null);
   const rows = metricRows(res), full = res.mode === "full";
   const g = stripGeometry(res.steps, res.fps), frameMs = 1000 / res.fps;
@@ -143,8 +143,7 @@ export function Results({ res, onDone }: { res: Result; onDone: () => void }) {
       <span style={{ flex: 1 }}><b style={{ display: "block", color: m.avail ? "var(--ink)" : "#6B7B8B" }}>{m.label}</b><span style={{ fontSize: 13, color: "var(--mute)" }}>{m.note}</span></span>
       <span className="num" style={{ color: m.avail ? "var(--ink)" : "#6B7B8B" }}>{m.value}<span style={{ fontSize: 13, fontWeight: 500, color: "var(--mute)" }}> {m.unit}</span></span></button>)}</div>
 
-    <h2>Flags</h2>
-    <div className="card" style={{ padding: 16, fontSize: 15, color: "var(--mute)" }}>No flags are shown yet. Flags, likely causes, cues and drills appear here only after a coach has reviewed them in the Library.</div>
+    <Breakdown id={id} res={res} />
     <p style={{ margin: "18px 0 0", fontSize: 13 }}>{res.disclaimer}</p>
     <button className="btn ghost" onClick={onDone}>Analyze another clip</button>
 
@@ -181,3 +180,63 @@ export function useJobPolling(id: string | null, active: boolean, onJob: (j: Job
   }, [id, active]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 export { deleteClip, startAnalysis, toVideoPx };
+
+/* ---------- breakdown: coach-written advice matched to measured moments ---------- */
+function Advice({ it }: { it: AdviceItem }) {
+  return <div style={{ marginTop: 10, padding: 12, borderRadius: 12, background: "var(--bg)", fontSize: 15 }}>
+    <b>{it.title}</b>
+    {it.cause && <p style={{ margin: "6px 0 0", color: "#2B3A48" }}><b>Likely cause:</b> {it.cause}</p>}
+    {it.cue && <p style={{ margin: "6px 0 0", color: "#2B3A48" }}><b>Cue:</b> {it.cue}</p>}
+    {!!it.drills?.length && <ul style={{ margin: "6px 0 0", paddingLeft: 18, color: "#2B3A48" }}>{it.drills.map((d) => <li key={d.name}><b>{d.name}.</b> {d.how}</li>)}</ul>}
+    <p style={{ margin: "8px 0 0", fontSize: 12.5 }}>Written by {it.reviewed_by}, reviewed {it.reviewed_on}.</p>
+  </div>;
+}
+
+function Breakdown({ id, res }: { id: string; res: Result }) {
+  const adv: Advice | undefined = res.advice;
+  const [sel, setSel] = useState<Moment | null>(null);
+  const [ai, setAi] = useState<{ state: "idle" | "busy" | "off" | "none" | "done" | "err"; text?: string }>({ state: "idle" });
+  const steps = res.steps, last = steps.length ? steps[steps.length - 1].touchdown_s : 1, first = steps.length ? steps[0].touchdown_s : 0;
+  const span = Math.max(last - first, 0.001), flagged = new Map((adv?.moments ?? []).map((m) => [m.step, m]));
+  async function summarise() {
+    setAi({ state: "busy" });
+    try { const r = await explainRun(id); setAi(!r.available ? { state: "off" } : r.summary ? { state: "done", text: r.summary } : { state: "none" }); }
+    catch { setAi({ state: "err" }); }
+  }
+  return <>
+    <h2>Breakdown</h2>
+    {!adv?.library_items
+      ? <div className="card" style={{ padding: 16, fontSize: 15, color: "var(--mute)" }}>No coaching advice has been added yet, so nothing is flagged. Cues and drills appear here only after a coach has written and approved them.</div>
+      : <>
+        {adv.run.length > 0 && <div className="card" style={{ padding: 16 }}><b>Across the run</b>
+          {adv.run.map((r) => <div key={r.id}><p style={{ margin: "8px 0 0", fontSize: 14 }}>{fmtMetric(r.metric, r.value).label}: {fmtMetric(r.metric, r.value).text} on average.</p>{adv.items[r.id] && <Advice it={adv.items[r.id]} />}</div>)}</div>}
+        <div className="card" style={{ padding: 16, marginTop: 12 }}>
+          <b>Step by step</b>
+          <p style={{ margin: "4px 0 10px", fontSize: 14 }}>{flagged.size ? "Tap a highlighted step to see its frame." : "No step matched a coach rule."}</p>
+          <div role="group" aria-label="Steps in order" style={{ position: "relative", height: 44 }}>
+            <div style={{ position: "absolute", left: 0, right: 0, top: 20, height: 2, background: "var(--line)" }} />
+            {steps.map((s) => { const m = flagged.get(s.step), x = ((s.touchdown_s - first) / span) * 100, col = s.side === "L" ? "#1F63D6" : "#F26B21";
+              return <button key={s.step} disabled={!m} aria-label={`Step ${s.step}, ${s.side === "L" ? "left" : "right"} foot${m ? ", flagged" : ""}`} onClick={() => m && setSel(m)}
+                style={{ position: "absolute", left: `calc(${x}% - 14px)`, top: 6, width: 28, height: 28, borderRadius: "50%", padding: 0, border: m ? "3px solid var(--ink)" : "0", background: col, opacity: m ? 1 : 0.3, cursor: m ? "pointer" : "default" }} />; })}
+          </div>
+        </div></>}
+    {sel && adv && <div className="card" style={{ padding: 16, marginTop: 12 }} aria-live="polite">
+      <b>Step {sel.step}, {sel.side === "L" ? "left" : "right"} foot, {sel.time_s.toFixed(2)} s</b>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={frameUrl(id, sel.frame, 720)} alt={`Frame at touchdown of step ${sel.step}`} style={{ width: "100%", borderRadius: 12, marginTop: 8, display: "block" }} />
+      {sel.hits.map((h) => { const f = fmtMetric(h.metric, h.value); return <div key={h.id + h.metric}>
+        <p style={{ margin: "10px 0 0", fontSize: 14 }}>{f.label}: <b>{f.text}</b>{h.run_mean != null && <> (run average {fmtMetric(h.metric, h.run_mean).text})</>}</p>
+        {adv.items[h.id] && <Advice it={adv.items[h.id]} />}</div>; })}
+      <button className="link" onClick={() => setSel(null)}>Close</button>
+    </div>}
+    <div className="card" style={{ padding: 16, marginTop: 12 }}>
+      <b>Plain-language summary</b>
+      <p style={{ margin: "4px 0 8px", fontSize: 14 }}>An AI model restates the measurements only. It gives no advice, and the app discards any reply that adds a number it wasn't given.</p>
+      {ai.state === "done" ? <p style={{ margin: 0, color: "var(--ink)" }}>{ai.text}</p>
+        : <button className="btn ghost" style={{ marginTop: 0 }} disabled={ai.state === "busy"} onClick={summarise}>{ai.state === "busy" ? "Writing" : "Write a summary"}</button>}
+      {ai.state === "off" && <p style={{ margin: "8px 0 0", fontSize: 14 }}>The summary isn't switched on for this server.</p>}
+      {ai.state === "none" && <p style={{ margin: "8px 0 0", fontSize: 14 }}>The summary didn't pass the accuracy check, so none is shown. The measurements above are unchanged.</p>}
+      {ai.state === "err" && <p style={{ margin: "8px 0 0", fontSize: 14 }}>The summary could not be written right now.</p>}
+    </div>
+  </>;
+}

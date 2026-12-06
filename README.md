@@ -72,6 +72,14 @@ are previews only: no accounts, storage or coach-reviewed flags exist yet, and t
 flags or coaching advice. The clip is deleted from the server when the user finishes. Checked end to end in a
 mobile browser against synthetic clips and a fake pose model only, not on real footage.
 
+## Advice and AI summary
+
+All cues, causes and drills come from `advice/advice.json`, written and approved by the coach (see `advice/README.md`).
+Matching rules run on the measured data and mark steps on a timeline; nothing is generated. An optional LLM summary
+(`SPEEDLENS_LLM_URL`, `_KEY`, `_MODEL`, any OpenAI-compatible endpoint) restates the measurements only: it receives numbers
+and item titles, no video or names, and any reply with an unseen number or advice-like wording is discarded. Off by default.
+Check the provider's data terms before enabling it for clips of minors.
+
 ## Filming rules (the math assumes all of these)
 
 - Phone on a tripod, level, perpendicular to the running lane. Not panning.

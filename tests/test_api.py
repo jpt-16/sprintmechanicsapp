@@ -174,3 +174,38 @@ def test_data_dir_comes_from_environment(tmp_path, monkeypatch):
     monkeypatch.setenv("SPEEDLENS_DATA", str(tmp_path / "envdata"))
     c = TestClient(create_app(pose_fn=fake_pose(), run_inline=True))
     assert c.get("/api/health").status_code == 200 and os.path.isdir(tmp_path / "envdata")
+
+
+def test_result_carries_only_coach_approved_advice(tmp_path, clips):
+    import json
+    lib = {"version": 3, "items": [
+        {"id": "ok", "title": "Approved", "status": "approved", "reviewed_by": "Coach", "reviewed_on": "2026-01-01",
+         "cause": "c", "cue": "q", "drills": [], "when": {"scope": "step", "metric": "step_length_m", "op": ">", "value": 0}},
+        {"id": "dr", "title": "Draft", "status": "draft", "when": {"scope": "step", "metric": "step_length_m", "op": ">", "value": 0}}]}
+    p = tmp_path / "advice.json"; p.write_text(json.dumps(lib))
+    c = client(tmp_path, advice_path=str(p))
+    cid = upload(c, clips["good"]).json()["id"]
+    c.post(f"/api/clips/{cid}/analyze", json=CAL)
+    adv = c.get(f"/api/clips/{cid}/result").json()["result"]["advice"]
+    assert list(adv["items"]) == ["ok"] and adv["library_version"] == 3 and adv["moments"]
+    none = client(tmp_path / "x", advice_path=str(tmp_path / "missing.json"))
+    cid = upload(none, clips["good"]).json()["id"]
+    none.post(f"/api/clips/{cid}/analyze", json=CAL)
+    adv = none.get(f"/api/clips/{cid}/result").json()["result"]["advice"]
+    assert adv["items"] == {} and adv["moments"] == [] and adv["library_items"] == 0
+
+
+def test_explain_endpoint_is_off_by_default_and_guarded_when_on(tmp_path, clips, monkeypatch):
+    for k in ("SPEEDLENS_LLM_URL", "SPEEDLENS_LLM_KEY", "SPEEDLENS_LLM_MODEL"):
+        monkeypatch.delenv(k, raising=False)
+    c = client(tmp_path / "off")
+    assert c.get("/api/health").json()["explain"] is False
+    cid = upload(c, clips["good"]).json()["id"]
+    assert c.post(f"/api/clips/{cid}/explain").status_code == 409          # nothing analysed yet
+    c.post(f"/api/clips/{cid}/analyze", json=CAL)
+    assert c.post(f"/api/clips/{cid}/explain").json() == {"available": False, "summary": None}
+
+    bad = client(tmp_path / "bad", llm_call=lambda s, u: "You should run faster, 999 ms.")
+    cid = upload(bad, clips["good"]).json()["id"]
+    bad.post(f"/api/clips/{cid}/analyze", json=CAL)
+    assert bad.post(f"/api/clips/{cid}/explain").json() == {"available": True, "summary": None}

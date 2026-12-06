@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calibrationProblem, metricRows, pointInRect, stripGeometry, toVideoPx } from "./logic";
+import { fmtMetric, calibrationProblem, metricRows, pointInRect, stripGeometry, toVideoPx } from "./logic";
 import type { Result } from "./types";
 
 const stat = (m: number) => ({ mean: m, sd: m / 10, n: 8 });
@@ -58,4 +58,12 @@ describe("stripGeometry", () => {
     expect(g.stances[0].bw / g.stances[0].w).toBeGreaterThan(1.6);
   });
   it("handles no steps", () => expect(stripGeometry([], 240).stances).toEqual([]));
+});
+
+describe("fmtMetric", () => {
+  it("uses the same units as the summary", () => {
+    expect(fmtMetric("overstride_m", 0.14)).toEqual({ label: "Foot ahead of hips", text: "14 cm" });
+    expect(fmtMetric("gct_s", 0.0983).text).toBe("98 ms");
+    expect(fmtMetric("gct_s", null).text).toBe("not measured");
+  });
 });

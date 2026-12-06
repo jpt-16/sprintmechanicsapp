@@ -54,4 +54,10 @@ export async function backendUp(): Promise<boolean> {
   try { return (await fetch(url("/api/health"), { cache: "no-store" })).ok; } catch { return false; }
 }
 
+export async function explainRun(id: string): Promise<{ available: boolean; summary: string | null }> {
+  const r = await fetch(url(`/api/clips/${id}/explain`), { method: "POST" });
+  if (!r.ok) throw await asError(r);
+  return r.json();
+}
+
 export async function deleteClip(id: string) { await fetch(url(`/api/clips/${id}`), { method: "DELETE" }); }

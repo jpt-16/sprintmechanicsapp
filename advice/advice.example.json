@@ -1,0 +1,8 @@
+{ "version": 1, "items": [{
+  "id": "example-overstride", "status": "draft",
+  "title": "EXAMPLE ONLY: foot lands ahead of the hips",
+  "when": { "scope": "run_mean", "metric": "overstride_m", "op": ">", "value": 0.1 },
+  "cause": "EXAMPLE TEXT. Replace with your own.", "cue": "EXAMPLE TEXT.",
+  "drills": [{ "name": "EXAMPLE drill", "how": "EXAMPLE TEXT." }],
+  "reviewed_by": "", "reviewed_on": ""
+}]}

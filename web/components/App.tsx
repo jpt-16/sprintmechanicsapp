@@ -49,7 +49,7 @@ export default function App() {
   else if (step === "check" && report) body = <Check report={report} onAgain={() => reset("guide")} onContinue={() => setStep("calibrate")} />;
   else if (step === "calibrate" && id && report) body = <Calibrate id={id} report={report} onBack={() => setStep("check")} onStart={start} />;
   else if (step === "running") body = <Running job={job} />;
-  else if (step === "results" && job?.result) body = <Results res={job.result} onDone={() => reset("upload")} />;
+  else if (step === "results" && job?.result) body = <Results id={id!} res={job.result} onDone={() => reset("upload")} />;
   else if (step === "rejected" && job) body = <Rejected job={job} onAgain={() => reset("guide")} />;
   else if (step === "failed") body = <Failed message={error} onAgain={() => reset("upload")} />;
 

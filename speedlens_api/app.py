@@ -49,12 +49,16 @@ class Calibration(BaseModel):
         return v
 
 
-def create_app(data_dir: str | None = None, pose_fn=None, api_key: str | None = None,
+def create_app(data_dir: str | None = None, pose_fn=None, api_key: str | None = None, advice_path: str | None = None, llm_call=None,
                max_bytes: int = MAX_BYTES_DEFAULT, pose_mode: str = "performance",
                run_inline: bool = False) -> FastAPI:
     """pose_fn(video_path, info) -> (kp, conf, info); defaults to RTMPose. run_inline is for tests."""
     from .store import Store
 
+    from sprintlab.advice import evaluate as match_advice, load_library
+    library = load_library(advice_path or os.environ.get("SPEEDLENS_ADVICE", "advice/advice.json"))   # coach-written; empty if absent
+    from sprintlab.explain import explain, http_call_from_env
+    llm = llm_call or http_call_from_env()   # None unless configured: no model, no external calls
     store = Store(data_dir or os.environ.get("SPEEDLENS_DATA", "data"))
     api_key = api_key or os.environ.get("SPEEDLENS_API_KEY")
     executor = ThreadPoolExecutor(max_workers=1)   # pose is heavy: one job at a time
@@ -86,7 +90,7 @@ def create_app(data_dir: str | None = None, pose_fn=None, api_key: str | None = 
 
     @app.get("/api/health")
     def health():
-        return {"ok": True}
+        return {"ok": True, "explain": llm is not None}
 
     @app.post("/api/clips", dependencies=[Depends(auth)])
     def upload_clip(file: UploadFile = File(...)):
@@ -156,7 +160,11 @@ def create_app(data_dir: str | None = None, pose_fn=None, api_key: str | None = 
             except Rejected as r:
                 update(status="rejected", stage=None, quality=r.quality)
                 return
-            update(status="done", stage=None, result=to_public(result, info, cal["mpp"]))
+            public = to_public(result, info, cal["mpp"])
+            public["advice"] = match_advice(library, public["summary"], public["steps"])
+            public["advice"]["library_version"] = library.version
+            public["advice"]["library_items"] = len(library.items)
+            update(status="done", stage=None, result=public)
         except Exception as e:   # noqa: BLE001 - a failed job must be reported, not crash the worker
             traceback.print_exc()
             update(status="failed", stage=None, error=f"analysis failed ({type(e).__name__})")
@@ -198,6 +206,16 @@ def create_app(data_dir: str | None = None, pose_fn=None, api_key: str | None = 
         if not job:
             raise HTTPException(404, "no analysis has been started for this clip")
         return job
+
+    @app.post("/api/clips/{clip_id}/explain", dependencies=[Depends(auth)])
+    def explain_run(clip_id: str):
+        need_clip(clip_id)
+        job = store.read_json(clip_id, "job.json")
+        if not job or job.get("status") != "done":
+            raise HTTPException(409, "there is no finished analysis to explain")
+        if llm is None:
+            return {"available": False, "summary": None}
+        return {"available": True, "summary": explain(job["result"], llm)}   # None if the guard rejected the reply
 
     @app.delete("/api/clips/{clip_id}", status_code=204, dependencies=[Depends(auth)])
     def delete_clip(clip_id: str):

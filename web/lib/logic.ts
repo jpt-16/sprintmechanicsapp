@@ -80,3 +80,16 @@ export const LABELS: Record<string, string> = {
   athlete_too_small: "The athlete is too small in the frame.",
   athlete_small: "The athlete is fairly small in the frame; step it closer if you can.",
 };
+
+const FMT: Record<string, [label: string, scale: number, d: number, unit: string]> = {
+  gct_s: ["Ground contact time", 1000, 0, "ms"], flight_before_s: ["Flight time", 1000, 0, "ms"], step_freq_hz: ["Step frequency", 1, 2, "steps/s"],
+  step_length_m: ["Step length", 1, 2, "m"], stride_length_m: ["Stride length", 1, 2, "m"], shin_angle_td_deg: ["Shin angle at touchdown", 1, 0, "deg"],
+  shin_angle_to_deg: ["Shin angle at toe-off", 1, 0, "deg"], overstride_m: ["Foot ahead of hips", 100, 0, "cm"], overstride_pct_leg: ["Foot ahead of hips", 1, 0, "% of leg"],
+  trunk_lean_td_deg: ["Trunk lean", 1, 0, "deg"],
+};
+/** A stored value (seconds, metres, degrees) shown the way the results screen shows it. */
+export function fmtMetric(key: string, v: number | null | undefined): { label: string; text: string } {
+  const f = FMT[key];
+  if (!f || v == null) return { label: key, text: "not measured" };
+  return { label: f[0], text: `${(v * f[1]).toFixed(f[2])} ${f[3]}` };
+}
