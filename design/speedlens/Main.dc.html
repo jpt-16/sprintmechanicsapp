@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SpeedLens app</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#E4EAEF}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:active{transform:scale(.97)}
+button:focus-visible,svg:focus-visible{outline:3px solid #1F63D6;outline-offset:2px}
+.scroll{overflow-y:auto;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+.bar{background:rgba(255,255,255,.72);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-top:1px solid rgba(255,255,255,.6)}
+@media (prefers-reduced-transparency:reduce){.bar{background:#fff;backdrop-filter:none;-webkit-backdrop-filter:none;border-top:1px solid #D5DDE4}}
+@media (prefers-reduced-motion:reduce){button:active{transform:none}}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;overflow:hidden;background:#F2F5F7;color:#0F1B26;font-family:system-ui,-apple-system,'SF Pro Text','Segoe UI',sans-serif;font-size:16px;line-height:1.4">
+
+<!-- prototype control: pretend clip frame rate -->
+<sc-if value="{{tabAnalyze}}" hint-placeholder-val="{{true}}">
+<div style="position:absolute;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:10px 16px 8px;background:#0F1B26;color:#fff;font-size:13px">
+  <span style="flex:1">Prototype: clip frame rate</span>
+  <button onClick="{{set30}}" aria-pressed="{{fps30}}" style="min-height:32px;padding:0 12px;border-radius:8px;border:1px solid #6B7B8B;background:{{bg30}};color:{{fg30}};font-weight:600">30 fps</button>
+  <button onClick="{{set240}}" aria-pressed="{{fps240}}" style="min-height:32px;padding:0 12px;border-radius:8px;border:1px solid #6B7B8B;background:{{bg240}};color:{{fg240}};font-weight:600">240 fps</button>
+</div>
+</sc-if>
+
+<!-- ============ ANALYZE: film guide ============ -->
+<sc-if value="{{isGuide}}" hint-placeholder-val="{{true}}">
+<div class="scroll" style="position:absolute;inset:0;padding:64px 20px 110px">
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:22px">
+    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="15" fill="none" stroke="#0F1B26" stroke-width="2.5"/><path d="M8 13h18M8 17.5h18M8 22h18" stroke="#0F1B26" stroke-width="2" stroke-linecap="round" opacity=".35"/><path d="M13 17.5h8" stroke="#F26B21" stroke-width="3.5" stroke-linecap="round"/></svg>
+    <span style="font-size:22px;font-weight:700;letter-spacing:-.02em">SpeedLens</span>
+  </div>
+  <h1 style="margin:0 0 8px;font-size:34px;line-height:1.05;letter-spacing:-.03em">Film a sprint</h1>
+  <p style="margin:0 0 22px;color:#4B5B6B">Side-on, steady and in slow motion. Five minutes of setup decides how good the numbers are.</p>
+
+  <svg viewBox="0 0 350 150" width="100%" role="img" aria-label="Phone on a tripod facing the side of a running lane with two cones" style="display:block;border-radius:16px;background:#fff;border:1px solid #D5DDE4">
+    <rect x="0" y="86" width="350" height="64" fill="#2F6F9F"/>
+    <path d="M0 98h350M0 118h350M0 138h350" stroke="#fff" stroke-width="1.5" opacity=".7"/>
+    <path d="M72 100l-7 14h14z" fill="#F26B21"/><path d="M278 100l-7 14h14z" fill="#F26B21"/>
+    <path d="M75 122h200" stroke="#fff" stroke-width="1.5" stroke-dasharray="3 4"/>
+    <circle cx="175" cy="52" r="9" fill="#0F1B26"/><path d="M175 61v22M175 70l-14 8M175 70l14-6M175 83l-10 13M175 83l12 8" stroke="#0F1B26" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <g transform="translate(175 30)"><rect x="-9" y="-22" width="18" height="30" rx="3" fill="#0F1B26" opacity="0" /></g>
+    <g stroke="#0F1B26" stroke-width="2" stroke-linecap="round"><path d="M40 40v34M40 74l-9 14M40 74l9 14M40 74v14"/></g>
+    <rect x="30" y="22" width="20" height="20" rx="4" fill="#0F1B26"/><circle cx="40" cy="32" r="4" fill="#fff"/>
+    <path d="M52 32L150 52" stroke="#0F1B26" stroke-width="1.2" stroke-dasharray="2 4" opacity=".6"/>
+    <text x="175" y="146" text-anchor="middle" font-size="11" fill="#fff">known distance, in the lane</text>
+  </svg>
+
+  <ol style="list-style:none;margin:20px 0 0;padding:0;display:flex;flex-direction:column;gap:14px">
+    <sc-for list="{{guide}}" as="g" hint-placeholder-count="4">
+    <li style="display:flex;gap:14px;align-items:flex-start">
+      <span style="flex:none;width:28px;height:28px;border-radius:50%;background:#0F1B26;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px">{{g.n}}</span>
+      <span><b style="display:block">{{g.title}}</b><span style="color:#4B5B6B;font-size:15px">{{g.body}}</span></span>
+    </li>
+    </sc-for>
+  </ol>
+  <button onClick="{{toCheck}}" style="margin-top:26px;width:100%;min-height:52px;border:0;border-radius:14px;background:#0F1B26;color:#fff;font-size:17px;font-weight:600">Choose a clip</button>
+  <button onClick="{{toPhones}}" style="margin-top:8px;width:100%;min-height:52px;border:1px solid #C3CDD6;border-radius:14px;background:transparent;font-size:17px;font-weight:600">Phones that work</button>
+</div>
+</sc-if>
+
+<!-- ============ ANALYZE: phones ============ -->
+<sc-if value="{{isPhones}}" hint-placeholder-val="{{false}}">
+<div class="scroll" style="position:absolute;inset:0;padding:64px 20px 110px">
+  <button onClick="{{toGuide}}" style="border:0;background:none;padding:6px 0;min-height:44px;color:#1F63D6;font-weight:600">Film guide</button>
+  <h1 style="margin:0 0 6px;font-size:30px;line-height:1.05;letter-spacing:-.03em">Phones that work</h1>
+  <p style="margin:0 0 16px;color:#4B5B6B">Any phone that records video at 120 fps or higher. Your clip is checked before it uploads, so the frame rate in the file is what counts.</p>
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;overflow:hidden">
+    <sc-for list="{{phones}}" as="p" hint-placeholder-count="4">
+    <div style="padding:14px 16px;border-top:{{p.border}}">
+      <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+        <b>{{p.name}}</b>
+        <span style="flex:none;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#E6EDF3;color:#2B3A48">{{p.status}}</span>
+      </div>
+      <span style="display:block;margin-top:4px;font-size:15px;color:#4B5B6B">{{p.how}}</span>
+    </div>
+    </sc-for>
+  </div>
+  <p style="margin:12px 0 0;color:#4B5B6B;font-size:14px">A phone moves to Tested only after we run a clip from it through the app and compare it with hand labels. Until then the clip check is the test. Phones that record 30 or 60 fps can still get a run summary.</p>
+  <button style="margin-top:16px;width:100%;min-height:52px;border:1px solid #C3CDD6;border-radius:14px;background:transparent;font-size:17px;font-weight:600">My phone isn't listed</button>
+</div>
+</sc-if>
+
+<!-- ============ ANALYZE: clip check ============ -->
+<sc-if value="{{isCheck}}" hint-placeholder-val="{{false}}">
+<div class="scroll" style="position:absolute;inset:0;padding:64px 20px 110px">
+  <button onClick="{{toGuide}}" style="border:0;background:none;padding:6px 0;min-height:44px;color:#1F63D6;font-weight:600">Film guide</button>
+  <h1 style="margin:0 0 6px;font-size:30px;line-height:1.05;letter-spacing:-.03em">Check your clip</h1>
+  <p style="margin:0 0 18px;color:#4B5B6B">Checked on this phone before anything uploads.</p>
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;overflow:hidden">
+    <sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+    <div style="display:flex;gap:12px;padding:14px 16px;border-top:{{c.border}}">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="11" cy="11" r="10" fill="{{c.color}}"/><path d="{{c.glyph}}" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <div><b style="display:block">{{c.title}}</b><span style="color:#4B5B6B;font-size:15px">{{c.body}}</span></div>
+    </div>
+    </sc-for>
+  </div>
+  <sc-if value="{{fps30}}" hint-placeholder-val="{{true}}">
+  <div style="margin-top:16px;padding:16px;border-radius:16px;background:#FFF4E5;border:1px solid #E8C27A;color:#5A3A00">
+    <b style="display:block;margin-bottom:4px">Contact times can't be measured at 30 fps</b>
+    <span style="font-size:15px">One frame is 33 ms and a foot is on the ground for about 100 ms. You can still get step frequency, step length and trunk lean averaged over the run.</span>
+  </div>
+  <button onClick="{{toCalibrate}}" style="margin-top:16px;width:100%;min-height:52px;border:0;border-radius:14px;background:#0F1B26;color:#fff;font-size:17px;font-weight:600">Continue with run summary only</button>
+  <button onClick="{{toGuide}}" style="margin-top:8px;width:100%;min-height:52px;border:1px solid #C3CDD6;border-radius:14px;background:transparent;font-size:17px;font-weight:600">Film again at 240 fps</button>
+  <button onClick="{{toPhones}}" style="margin-top:8px;width:100%;min-height:44px;border:0;background:none;color:#1F63D6;font-size:16px;font-weight:600">Does my phone record 240 fps?</button>
+  </sc-if>
+  <sc-if value="{{fps240}}" hint-placeholder-val="{{false}}">
+  <button onClick="{{toCalibrate}}" style="margin-top:20px;width:100%;min-height:52px;border:0;border-radius:14px;background:#0F1B26;color:#fff;font-size:17px;font-weight:600">Continue</button>
+  </sc-if>
+</div>
+</sc-if>
+
+<!-- ============ ANALYZE: calibrate ============ -->
+<sc-if value="{{isCalibrate}}" hint-placeholder-val="{{false}}">
+<div class="scroll" style="position:absolute;inset:0;padding:64px 20px 110px">
+  <button onClick="{{toCheck}}" style="border:0;background:none;padding:6px 0;min-height:44px;color:#1F63D6;font-weight:600">Check your clip</button>
+  <h1 style="margin:0 0 6px;font-size:30px;line-height:1.05;letter-spacing:-.03em">Mark the two cones</h1>
+  <p style="margin:0 0 14px;color:#4B5B6B">Drag each marker onto a cone, then say how far apart the cones are.</p>
+  <svg viewBox="0 0 342 230" width="100%" style="display:block;border-radius:16px;background:#fff;border:1px solid #D5DDE4;touch-action:none" role="group" aria-label="Frame from your clip with two draggable cone markers">
+    <rect x="0" y="120" width="342" height="110" fill="#2F6F9F"/>
+    <path d="M0 140h342M0 172h342M0 204h342" stroke="#fff" stroke-width="1.5" opacity=".7"/>
+    <path d="M90 134l-8 16h16z" fill="#F26B21"/><path d="M290 134l-8 16h16z" fill="#F26B21"/>
+    <circle cx="170" cy="70" r="11" fill="#0F1B26"/><path d="M170 81v30M170 92l-14 12M170 92l15-8M170 111l-11 18M170 111l13 12" stroke="#0F1B26" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <path d="M{{cone1}} 40V150M{{cone2}} 40V150" stroke="#F26B21" stroke-width="1.5" stroke-dasharray="4 4"/>
+    <path d="M{{cone1}} 30H{{cone2}}" stroke="#0F1B26" stroke-width="2"/>
+    <text x="{{coneMid}}" y="22" text-anchor="middle" font-size="13" font-weight="700" fill="#0F1B26">{{distLabel}}</text>
+    <circle cx="{{cone1}}" cy="40" r="26" fill="transparent" onPointerDown="{{down1}}" onPointerMove="{{move1}}" style="cursor:ew-resize"/>
+    <circle cx="{{cone2}}" cy="40" r="26" fill="transparent" onPointerDown="{{down2}}" onPointerMove="{{move2}}" style="cursor:ew-resize"/>
+    <circle cx="{{cone1}}" cy="40" r="9" fill="#F26B21" stroke="#fff" stroke-width="3" pointer-events="none"/>
+    <circle cx="{{cone2}}" cy="40" r="9" fill="#F26B21" stroke="#fff" stroke-width="3" pointer-events="none"/>
+  </svg>
+  <div role="radiogroup" aria-label="Distance between the cones" style="display:flex;gap:8px;margin-top:16px">
+    <sc-for list="{{dists}}" as="d" hint-placeholder-count="3">
+    <button role="radio" aria-checked="{{d.on}}" onClick="{{d.pick}}" style="flex:1;min-height:56px;border-radius:12px;border:2px solid {{d.border}};background:{{d.bg}};font-weight:600;line-height:1.2">{{d.a}}<br><span style="font-weight:400;font-size:13px;color:#4B5B6B">{{d.b}}</span></button>
+    </sc-for>
+  </div>
+  <p style="margin:12px 0 0;color:#4B5B6B;font-size:14px">The cones must sit in the running lane. Cones placed nearer the camera give the wrong scale.</p>
+  <button onClick="{{toResults}}" style="margin-top:20px;width:100%;min-height:52px;border:0;border-radius:14px;background:#0F1B26;color:#fff;font-size:17px;font-weight:600">Analyze run</button>
+</div>
+</sc-if>
+
+<!-- ============ ANALYZE: results ============ -->
+<sc-if value="{{isResults}}" hint-placeholder-val="{{false}}">
+<div class="scroll" style="position:absolute;inset:0;padding:64px 20px 110px">
+  <button onClick="{{toCalibrate}}" style="border:0;background:none;padding:6px 0;min-height:44px;color:#1F63D6;font-weight:600">Mark the cones</button>
+  <h1 style="margin:0 0 10px;font-size:30px;line-height:1.05;letter-spacing:-.03em">{{resultsTitle}}</h1>
+  <div style="padding:10px 14px;border-radius:12px;background:#E6EDF3;font-size:14px;color:#2B3A48">Sample data. These numbers are not from a real clip.</div>
+
+  <div style="margin-top:16px;background:#fff;border:1px solid #D5DDE4;border-radius:16px;padding:14px 14px 12px">
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px">
+      <b>Contacts in one second</b>
+      <span style="font-size:13px;color:#4B5B6B">{{fpsNote}}</span>
+    </div>
+    <svg viewBox="0 0 320 86" width="100%" role="img" aria-label="{{stripLabel}}" style="display:block">
+      <path d="{{ticks}}" stroke="#9AA9B7" stroke-width="{{tickW}}" fill="none"/>
+      <sc-for list="{{stances}}" as="s" hint-placeholder-count="4">
+      <rect x="{{s.bx}}" y="{{s.y}}" width="{{s.bw}}" height="26" fill="{{s.fill}}" opacity=".22"/>
+      <rect x="{{s.x}}" y="{{s.y}}" width="{{s.w}}" height="26" fill="{{s.fill}}" opacity="{{s.op}}"/>
+      </sc-for>
+      <text x="0" y="82" font-size="11" fill="#4B5B6B">0 s</text><text x="320" y="82" text-anchor="end" font-size="11" fill="#4B5B6B">1 s</text>
+    </svg>
+    <div style="display:flex;gap:16px;font-size:13px;color:#4B5B6B;margin-top:4px">
+      <span style="display:flex;align-items:center;gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:#1F63D6"></i>Left foot</span>
+      <span style="display:flex;align-items:center;gap:6px"><i style="width:12px;height:12px;border-radius:3px;background:#F26B21"></i>Right foot</span>
+      <span>Pale edges: ±1 frame</span>
+    </div>
+    <p style="margin:8px 0 0;font-size:14px;color:#2B3A48">{{stripExplain}}</p>
+  </div>
+
+  <h2 style="margin:22px 0 8px;font-size:20px;letter-spacing:-.02em">Run summary</h2>
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;overflow:hidden">
+    <sc-for list="{{metrics}}" as="m" hint-placeholder-count="6">
+    <button onClick="{{m.open}}" style="display:flex;width:100%;align-items:center;gap:12px;padding:12px 16px;border:0;border-top:{{m.border}};background:transparent;text-align:left;min-height:60px">
+      <span style="flex:1"><b style="display:block;color:{{m.ink}}">{{m.label}}</b><span style="font-size:13px;color:#4B5B6B">{{m.note}}</span></span>
+      <span style="font-size:24px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:{{m.ink}}">{{m.value}}<span style="font-size:13px;font-weight:500;color:#4B5B6B"> {{m.unit}}</span></span>
+    </button>
+    </sc-for>
+  </div>
+
+  <h2 style="margin:22px 0 8px;font-size:20px;letter-spacing:-.02em">Flags</h2>
+  <sc-if value="{{fps240}}" hint-placeholder-val="{{true}}">
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;padding:16px">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start">
+      <b>Foot lands ahead of the hips</b>
+      <span style="flex:none;font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:#FFF4E5;color:#5A3A00">Coach review pending</span>
+    </div>
+    <p style="margin:6px 0 10px;color:#4B5B6B;font-size:15px">The ankle was 9 cm ahead of the pelvis at touchdown, on average.</p>
+    <div style="padding:12px;border-radius:12px;background:#F2F5F7;color:#4B5B6B;font-size:14px">The likely cause, a short cue and drills show here once a coach has reviewed this flag in the Library.</div>
+  </div>
+  </sc-if>
+  <sc-if value="{{fps30}}" hint-placeholder-val="{{false}}">
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;padding:16px;color:#4B5B6B;font-size:15px">No flags from this clip. Flags such as foot landing ahead of the hips depend on contact timing, which needs 120 fps or higher.</div>
+  </sc-if>
+  <p style="margin:18px 0 0;font-size:13px;color:#4B5B6B">SpeedLens is a coaching aid, not medical advice. If something hurts, stop and talk to a coach or a clinician. Accuracy has not yet been validated against hand-labelled footage.</p>
+</div>
+</sc-if>
+
+<!-- ============ ATHLETES ============ -->
+<sc-if value="{{tabAthletes}}" hint-placeholder-val="{{false}}">
+<div class="scroll" style="position:absolute;inset:0;padding:30px 20px 110px">
+  <h1 style="margin:0 0 6px;font-size:34px;line-height:1.05;letter-spacing:-.03em">Athletes</h1>
+  <p style="margin:0 0 16px;color:#4B5B6B">Clips of athletes under 18 need a guardian's consent before they upload.</p>
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;overflow:hidden">
+    <sc-for list="{{athletes}}" as="a" hint-placeholder-count="3">
+    <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:{{a.border}}">
+      <span style="flex:none;width:40px;height:40px;border-radius:50%;background:#E6EDF3;display:flex;align-items:center;justify-content:center;font-weight:700">{{a.initials}}</span>
+      <span style="flex:1"><b style="display:block">{{a.name}}</b><span style="font-size:14px;color:#4B5B6B">{{a.age}}</span></span>
+      <span style="font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:{{a.bg}};color:{{a.fg}}">{{a.consent}}</span>
+    </div>
+    </sc-for>
+  </div>
+  <button style="margin-top:16px;width:100%;min-height:52px;border:1px solid #C3CDD6;border-radius:14px;background:transparent;font-size:17px;font-weight:600">Add an athlete</button>
+</div>
+</sc-if>
+
+<!-- ============ LIBRARY ============ -->
+<sc-if value="{{tabLibrary}}" hint-placeholder-val="{{false}}">
+<div class="scroll" style="position:absolute;inset:0;padding:30px 20px 110px">
+  <h1 style="margin:0 0 6px;font-size:34px;line-height:1.05;letter-spacing:-.03em">Library</h1>
+  <p style="margin:0 0 16px;color:#4B5B6B">Every cue and drill an athlete sees is written or approved by a coach here first. None are published yet.</p>
+  <div style="background:#fff;border:1px solid #D5DDE4;border-radius:16px;overflow:hidden">
+    <sc-for list="{{flagsLib}}" as="f" hint-placeholder-count="4">
+    <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border-top:{{f.border}}">
+      <span style="flex:1"><b style="display:block;color:{{f.ink}}">{{f.name}}</b><span style="font-size:14px;color:#4B5B6B">{{f.sub}}</span></span>
+      <span style="font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;background:{{f.bg}};color:{{f.fg}}">{{f.status}}</span>
+    </div>
+    </sc-for>
+  </div>
+  <button style="margin-top:16px;width:100%;min-height:52px;border:0;border-radius:14px;background:#0F1B26;color:#fff;font-size:17px;font-weight:600">Invite a coach to review</button>
+</div>
+</sc-if>
+
+<!-- ============ tab bar ============ -->
+<nav class="bar" aria-label="Main" style="position:absolute;left:0;right:0;bottom:0;z-index:4;display:flex;padding:8px 12px 26px">
+  <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+  <button onClick="{{t.go}}" aria-current="{{t.current}}" style="flex:1;min-height:52px;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:{{t.color}};font-size:12px;font-weight:600">
+    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"/></svg>
+    {{t.label}}
+  </button>
+  </sc-for>
+</nav>
+
+<!-- ============ step sheet ============ -->
+<sc-if value="{{sheetVisible}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;z-index:8">
+  <button aria-label="Close" onClick="{{closeSheet}}" style="position:absolute;inset:0;width:100%;border:0;border-radius:0;background:#0F1B26;opacity:{{scrim}}"></button>
+  <div role="dialog" aria-label="{{sheetTitle}}" style="position:absolute;left:0;right:0;bottom:0;height:430px;background:#fff;border-radius:24px 24px 0 0;box-shadow:0 -10px 40px rgba(15,27,38,.25);transform:translateY({{sheetY}}px);padding:0 20px">
+    <div onPointerDown="{{sheetDown}}" onPointerMove="{{sheetMove}}" onPointerUp="{{sheetUp}}" style="height:36px;display:flex;align-items:center;justify-content:center;cursor:grab;touch-action:none"><i style="width:40px;height:5px;border-radius:3px;background:#C3CDD6"></i></div>
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0;font-size:24px;letter-spacing:-.02em">{{sheetTitle}}</h2>
+      <button onClick="{{closeSheet}}" style="min-height:44px;padding:0 8px;border:0;background:none;color:#1F63D6;font-weight:600">Done</button>
+    </div>
+    <p style="margin:4px 0 12px;color:#4B5B6B;font-size:15px">{{sheetBody}}</p>
+    <div style="border:1px solid #D5DDE4;border-radius:14px;overflow:hidden">
+      <sc-for list="{{sheetRows}}" as="r" hint-placeholder-count="4">
+      <div style="display:flex;justify-content:space-between;padding:12px 14px;border-top:{{r.border}}"><span style="color:#4B5B6B">{{r.k}}</span><b style="font-variant-numeric:tabular-nums;color:{{r.ink}}">{{r.v}}</b></div>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { tab: 'analyze', step: 'guide', fps: 30, cone1: 92, cone2: 252, dist: 0, sheetY: 430, sel: 0 };
+    this.H = 430;
+  }
+  componentWillUnmount() { cancelAnimationFrame(this.raf); }
+
+  reduced() { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+  /* critically damped (or slightly bouncy after a flick) spring, started from the live value and velocity */
+  springTo(target, v0) {
+    cancelAnimationFrame(this.raf);
+    if (this.reduced()) { this.setState({ sheetY: target }); return; }
+    let x = this.state.sheetY, v = v0 || 0;
+    const resp = 0.32, k = Math.pow(2 * Math.PI / resp, 2);
+    const zeta = Math.abs(v) > 400 ? 0.85 : 1;
+    const c = 2 * zeta * Math.sqrt(k);
+    let last = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.032, (now - last) / 1000); last = now;
+      v += (-k * (x - target) - c * v) * dt; x += v * dt;
+      if (Math.abs(x - target) < 0.4 && Math.abs(v) < 8) { this.setState({ sheetY: target }); return; }
+      this.setState({ sheetY: x });
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+  openSheet(i) { this.setState({ sel: i, sheetY: this.H }, () => this.springTo(0, 0)); }
+
+  coneX(e) {
+    const svg = e.currentTarget.ownerSVGElement, r = svg.getBoundingClientRect();
+    return Math.max(20, Math.min(322, (e.clientX - r.left) * (342 / r.width)));
+  }
+
+  renderVals() {
+    const s = this.state, fps = s.fps, is30 = fps === 30;
+    const go = (tab, step) => () => this.setState({ tab, step: step || this.state.step });
+
+    /* ---- tabs ---- */
+    const tabDefs = [
+      { id: 'analyze', label: 'Analyze', icon: 'M13 4a9 9 0 100 18 9 9 0 000-18zM8 13h10M13 8v10' },
+      { id: 'athletes', label: 'Athletes', icon: 'M9 12a4 4 0 100-8 4 4 0 000 8zM2 22c0-4 3-7 7-7s7 3 7 7M18 5a3.5 3.5 0 010 7M21 22c0-3-1.5-5.5-4-6.5' },
+      { id: 'library', label: 'Library', icon: 'M4 5a2 2 0 012-2h14v18H6a2 2 0 01-2-2zM4 19a2 2 0 012-2h14M9 8h7' },
+    ];
+    const tabs = tabDefs.map(t => ({ ...t, current: s.tab === t.id ? 'page' : 'false', color: s.tab === t.id ? '#0F1B26' : '#6B7B8B', go: go(t.id) }));
+
+    /* ---- guide ---- */
+    const guide = [
+      { n: 1, title: 'Tripod, level, side-on', body: 'Place the phone at hip height, square to the lane. No panning.' },
+      { n: 2, title: 'Two cones in the lane', body: 'A known distance apart, such as 5 yards. They set the scale.' },
+      { n: 3, title: 'Whole body in frame', body: 'Head to feet for the entire run, plain background, good light.' },
+      { n: 4, title: 'Slo-mo at 240 fps', body: '120 fps is the minimum for contact times. 30 fps gives a run summary only.' },
+    ];
+
+    /* ---- phones: placeholders until each model is tested with a real clip ---- */
+    const phones = [
+      { name: 'iPhone', how: 'Camera, Slo-mo. Set Record Slo-mo to 1080p at 240 fps in Settings, Camera. Send the original file, not a copy from Messages.' },
+      { name: 'Samsung Galaxy', how: 'Camera, More, Slow motion. Frame rate depends on the model.' },
+      { name: 'Google Pixel', how: 'Camera, Video, Slow motion. Frame rate depends on the model.' },
+      { name: 'Other Android', how: 'Look for a slow-motion mode in the camera app, then check the clip.' },
+    ].map((p, i) => ({ ...p, status: 'Not tested yet', border: i ? '1px solid #E4EAEF' : '0' }));
+
+    /* ---- check ---- */
+    const ok = '#137A52', warn = '#B26A00', bad = '#B3261E';
+    const rows = [
+      { title: 'Frame rate', body: is30 ? '30 fps. Too slow for contact times.' : '240 fps. Fine enough for contact times.', color: is30 ? warn : ok, glyph: is30 ? 'M11 6v6M11 15.5v.5' : 'M6.5 11.5l3 3 6-7' },
+      { title: 'Whole body in frame', body: 'Head to feet found in every frame.', color: ok, glyph: 'M6.5 11.5l3 3 6-7' },
+      { title: 'Camera steady', body: 'No panning or shake detected.', color: ok, glyph: 'M6.5 11.5l3 3 6-7' },
+      { title: 'Two cones', body: 'Next step: you mark them on a frame.', color: '#6B7B8B', glyph: 'M11 6v6M11 15.5v.5' },
+    ].map((c, i) => ({ ...c, border: i ? '1px solid #E4EAEF' : '0' }));
+
+    /* ---- calibrate ---- */
+    const dd = [
+      { a: '5 yd', b: '4.57 m' }, { a: '10 yd', b: '9.14 m' }, { a: '10 m', b: '10.00 m' },
+    ];
+    const dists = dd.map((d, i) => ({ ...d, on: s.dist === i ? 'true' : 'false', border: s.dist === i ? '#0F1B26' : '#D5DDE4', bg: s.dist === i ? '#fff' : 'transparent', pick: () => this.setState({ dist: i }) }));
+    const drag = (key) => ({
+      down: (e) => { e.currentTarget.setPointerCapture(e.pointerId); this.dragging = key; },
+      move: (e) => { if (this.dragging === key) this.setState({ [key]: this.coneX(e) }); },
+    });
+    const d1 = drag('cone1'), d2 = drag('cone2');
+
+    /* ---- results: frame strip ---- */
+    const frameMs = 1000 / fps;
+    let tickPath = '';
+    for (let f = 0; f <= fps; f++) { const x = (f / fps) * 320; tickPath += 'M' + x.toFixed(2) + ' 40v10'; }
+    const tds = [0.05, 0.27, 0.49, 0.71, 0.93], gct = 0.098;
+    const stances = tds.map((t, i) => {
+      const a = Math.round(t * fps) / fps, b = Math.max(a + 1 / fps, Math.round((t + gct) * fps) / fps);
+      const x = a * 320, w = (b - a) * 320, e = 320 / fps;
+      return { x, w, bx: x - e, bw: w + 2 * e, y: i % 2 ? 46 : 10, fill: i % 2 ? '#F26B21' : '#1F63D6', op: is30 ? 0.35 : 0.9 };
+    });
+    const stripLabel = 'Five foot contacts in one second, drawn on a ruler with one tick per video frame';
+    const stripExplain = is30
+      ? 'At 30 fps each tick is 33 ms and a contact is only about 3 ticks long. The pale edges cover as much as the contact itself, so contact time is not reported.'
+      : 'At 240 fps each tick is 4 ms. The pale edges are a small fraction of a contact, so contact time can be reported.';
+
+    /* ---- results: metrics ---- */
+    const M = (label, value, unit, note, avail) => ({ label, value: avail ? value : '—', unit: avail ? unit : '', note: avail ? note : 'Needs 120 fps or higher', avail });
+    const metrics = [
+      M('Step frequency', '4.5', 'steps/s', 'Average over the run', true),
+      M('Step length', '1.78', 'm', 'Average over the run', true),
+      M('Trunk lean', '12', 'deg', 'Average over the run', true),
+      M('Ground contact time', '98', 'ms', 'Each step', !is30),
+      M('Flight time', '124', 'ms', 'Each step', !is30),
+      M('Foot ahead of hips', '9', 'cm', 'At touchdown', !is30),
+      M('Shin angle at touchdown', '80', 'deg', '90 is vertical', !is30),
+      M('Left and right balance', '3', '% apart', 'Contact time', !is30),
+    ].map((m, i) => ({ ...m, border: i ? '1px solid #E4EAEF' : '0', ink: m.avail ? '#0F1B26' : '#6B7B8B', open: () => this.openSheet(i) }));
+
+    /* ---- sheet ---- */
+    const sm = metrics[s.sel] || metrics[0];
+    const sheetRows = [
+      { k: 'Value', v: sm.avail ? sm.value + ' ' + sm.unit : 'Not available' },
+      { k: 'Clip frame rate', v: fps + ' fps (' + frameMs.toFixed(0) + ' ms a frame)' },
+      { k: 'Compared with hand labels', v: 'Not yet' },
+    ].map((r, i) => ({ ...r, border: i ? '1px solid #E4EAEF' : '0', ink: '#0F1B26' }));
+    const sheetOpen = s.sheetY < this.H - 0.5;
+
+    /* ---- athletes / library ---- */
+    const athletes = [
+      { name: 'Sample athlete 1', initials: 'S1', age: 'Under 18', consent: 'Consent on file', bg: '#E1F3EA', fg: '#0B5238' },
+      { name: 'Sample athlete 2', initials: 'S2', age: 'Under 18', consent: 'Consent needed', bg: '#FFF4E5', fg: '#5A3A00' },
+      { name: 'Sample athlete 3', initials: 'S3', age: '18 or over', consent: 'Own consent', bg: '#E1F3EA', fg: '#0B5238' },
+    ].map((a, i) => ({ ...a, border: i ? '1px solid #E4EAEF' : '0' }));
+    const flagsLib = [
+      { name: 'Foot lands ahead of the hips', sub: 'Cue and drills: none yet', status: 'Needs review', ok: false },
+      { name: 'Shin angle at touchdown', sub: 'Cue and drills: none yet', status: 'Needs review', ok: false },
+      { name: 'Trunk lean', sub: 'Cue and drills: none yet', status: 'Needs review', ok: false },
+      { name: 'Left and right balance', sub: 'Cue and drills: none yet', status: 'Needs review', ok: false },
+      { name: 'Shoulder tension, arm swing', sub: 'Planned for a later version', status: 'Not built', ok: null },
+      { name: 'Foot and ankle alignment', sub: 'Planned, needs a rear-view clip', status: 'Not built', ok: null },
+    ].map((f, i) => ({ ...f, border: i ? '1px solid #E4EAEF' : '0', ink: f.ok === null ? '#6B7B8B' : '#0F1B26', bg: f.ok === null ? '#E6EDF3' : '#FFF4E5', fg: f.ok === null ? '#2B3A48' : '#5A3A00' }));
+
+    const sel = s.sheetY, scrimOp = Math.max(0, Math.min(0.45, 0.45 * (1 - Math.max(0, sel) / this.H)));
+    return {
+      tabAnalyze: s.tab === 'analyze', tabAthletes: s.tab === 'athletes', tabLibrary: s.tab === 'library', tabs,
+      isGuide: s.tab === 'analyze' && s.step === 'guide', isCheck: s.tab === 'analyze' && s.step === 'check', isPhones: s.tab === 'analyze' && s.step === 'phones',
+      toPhones: go('analyze', 'phones'), phones,
+      isCalibrate: s.tab === 'analyze' && s.step === 'calibrate', isResults: s.tab === 'analyze' && s.step === 'results',
+      toGuide: go('analyze', 'guide'), toCheck: go('analyze', 'check'), toCalibrate: go('analyze', 'calibrate'), toResults: go('analyze', 'results'),
+      fps30: is30, fps240: !is30,
+      set30: () => this.setState({ fps: 30 }), set240: () => this.setState({ fps: 240 }),
+      bg30: is30 ? '#fff' : 'transparent', fg30: is30 ? '#0F1B26' : '#fff', bg240: !is30 ? '#fff' : 'transparent', fg240: !is30 ? '#0F1B26' : '#fff',
+      guide, checks: rows,
+      cone1: s.cone1, cone2: s.cone2, coneMid: (s.cone1 + s.cone2) / 2, distLabel: dd[s.dist].a + ' (' + dd[s.dist].b + ')', dists,
+      down1: d1.down, move1: d1.move, down2: d2.down, move2: d2.move,
+      resultsTitle: is30 ? 'Run summary' : 'Run analysis',
+      fpsNote: fps + ' fps', stripLabel, stripExplain, ticks: tickPath, tickW: is30 ? 1.2 : 0.4, stances, metrics,
+      athletes, flagsLib,
+      sheetVisible: sheetOpen, sheetY: sel, scrim: scrimOp,
+      sheetTitle: sm.label, sheetBody: sm.avail ? 'Shown as an average over the whole run. Tap a different row to compare.' : 'This clip is too coarse to measure it. Film again at 120 fps or higher.',
+      sheetRows,
+      closeSheet: () => this.springTo(this.H, 0),
+      sheetDown: (e) => { cancelAnimationFrame(this.raf); e.currentTarget.setPointerCapture(e.pointerId); this.g = { y0: e.clientY, s0: this.state.sheetY, hist: [] }; },
+      sheetMove: (e) => {
+        if (!this.g) return;
+        let y = this.g.s0 + (e.clientY - this.g.y0);
+        if (y < 0) { const o = -y; y = -(o * 120 * 0.55) / (120 + 0.55 * o); } /* rubber band past the top */
+        this.g.hist.push({ t: performance.now(), y }); this.setState({ sheetY: y });
+      },
+      sheetUp: () => {
+        if (!this.g) return;
+        const h = this.g.hist, now = performance.now(), recent = h.filter(p => now - p.t < 100);
+        let v = 0;
+        if (recent.length > 1) { const a = recent[0], b = recent[recent.length - 1]; v = (b.y - a.y) / Math.max(0.001, (b.t - a.t) / 1000); }
+        const projected = this.state.sheetY + (v / 1000) * 0.998 / (1 - 0.998);
+        this.g = null;
+        this.springTo(projected > this.H * 0.45 ? this.H : 0, v);
+      },
+    };
+  }
+}
+</script>
+</body>
+</html>
