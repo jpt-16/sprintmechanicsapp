@@ -49,16 +49,22 @@ class Calibration(BaseModel):
         return v
 
 
-def create_app(data_dir: str = "data", pose_fn=None, api_key: str | None = None,
+def create_app(data_dir: str | None = None, pose_fn=None, api_key: str | None = None,
                max_bytes: int = MAX_BYTES_DEFAULT, pose_mode: str = "performance",
                run_inline: bool = False) -> FastAPI:
     """pose_fn(video_path, info) -> (kp, conf, info); defaults to RTMPose. run_inline is for tests."""
     from .store import Store
 
-    store = Store(data_dir)
+    store = Store(data_dir or os.environ.get("SPEEDLENS_DATA", "data"))
     api_key = api_key or os.environ.get("SPEEDLENS_API_KEY")
     executor = ThreadPoolExecutor(max_workers=1)   # pose is heavy: one job at a time
     app = FastAPI(title="SpeedLens API", version="0.1.0")
+    origins = [o.strip() for o in os.environ.get("SPEEDLENS_CORS_ORIGINS", "").split(",") if o.strip()]
+    if origins:   # browser uploads straight to this API (hosted front ends cannot proxy large videos)
+        from fastapi.middleware.cors import CORSMiddleware
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "DELETE"],
+                           allow_headers=["content-type", "x-api-key"],
+                           expose_headers=["x-frame-width", "x-frame-height"])
     jobs_lock = threading.Lock()
 
     def default_pose(path, info):

@@ -159,3 +159,18 @@ def test_second_analysis_while_running_is_refused(tmp_path, clips):
     from speedlens_api.store import Store
     Store(str(tmp_path / "data")).write_json(cid, "job.json", {"status": "running"})
     assert c.post(f"/api/clips/{cid}/analyze", json=CAL).status_code == 409
+
+
+def test_cors_only_for_configured_origins(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPEEDLENS_CORS_ORIGINS", "https://speedlens.example")
+    c = client(tmp_path)
+    ok = c.options("/api/clips", headers={"origin": "https://speedlens.example", "access-control-request-method": "POST"})
+    assert ok.headers.get("access-control-allow-origin") == "https://speedlens.example"
+    bad = c.options("/api/clips", headers={"origin": "https://evil.example", "access-control-request-method": "POST"})
+    assert "access-control-allow-origin" not in bad.headers
+
+
+def test_data_dir_comes_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("SPEEDLENS_DATA", str(tmp_path / "envdata"))
+    c = TestClient(create_app(pose_fn=fake_pose(), run_inline=True))
+    assert c.get("/api/health").status_code == 200 and os.path.isdir(tmp_path / "envdata")

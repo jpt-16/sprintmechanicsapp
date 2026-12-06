@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { backendUp } from "@/lib/api";
 import { Calibrate, Check, Failed, Rejected, Results, Running, Upload, deleteClip, startAnalysis, toVideoPx, useJobPolling, type Step } from "./Analyze";
 import { Athletes, Guide, Library, Phones } from "./Static";
 import type { ClipReport, Job, Point } from "@/lib/types";
@@ -17,6 +18,8 @@ export default function App() {
   const [report, setReport] = useState<ClipReport | null>(null);
   const [job, setJob] = useState<Job | null>(null);
   const [error, setError] = useState("");
+  const [up, setUp] = useState<boolean | null>(null);
+  useEffect(() => { backendUp().then(setUp); }, []);
 
   useJobPolling(id, step === "running", (j) => {
     setJob(j);
@@ -54,8 +57,9 @@ export default function App() {
     <main className="page">
       <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "8px 0 20px" }}>
         <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden><circle cx="17" cy="17" r="15" fill="none" stroke="#0F1B26" strokeWidth="2.5" /><path d="M8 13h18M8 17.5h18M8 22h18" stroke="#0F1B26" strokeWidth="2" strokeLinecap="round" opacity=".35" /><path d="M13 17.5h8" stroke="#F26B21" strokeWidth="3.5" strokeLinecap="round" /></svg>
-        <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.02em" }}>SpeedLens</span>
+        <a href="/" style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: "inherit", textDecoration: "none" }}>SpeedLens</a>
       </div>
+      {up === false && <div className="note bad" role="alert" style={{ marginTop: 0, marginBottom: 16 }}>The analysis server is not reachable right now, so clips can't be analysed. You can still read the guide.</div>}
       {body}
     </main>
     <nav className="bar" aria-label="Main">
