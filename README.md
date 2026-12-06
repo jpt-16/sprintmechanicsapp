@@ -1,6 +1,6 @@
 # sprintlab: sprint mechanics from side-on video (CLI prototype)
 
-Video in, per-step metrics plus an annotated video out. Python only; no app yet.
+Video in, per-step metrics plus an annotated video out. Python CLI plus a FastAPI backend; web app not built yet.
 
 ## Run it
 
@@ -43,6 +43,22 @@ least 3 clips out of tuning and report final numbers on those only.
 `python -m sprintlab.frames clip.mp4` checks that frame numbers in the labelling tool match what
 the pose step reads for a given file format.
 
+## Quality gates and API
+
+Every clip is checked before analysis (`python -m sprintlab.clipcheck clip.mp4`): measured fps, repeated
+frames, camera drift, resolution. Below 120 fps the contact-timing metrics are withheld and only the
+run summary is reported; panning or unreadable clips are rejected. After pose, `posecheck` rejects
+clips that are not side-on or where the athlete is too small. All thresholds are provisional (tuned on
+a handful of clips) and not validated.
+
+```bash
+pip install -r requirements-api.txt
+uvicorn speedlens_api.app:create_app --factory   # set SPEEDLENS_API_KEY; no user auth yet, do not expose publicly
+```
+
+Endpoints: `POST /api/clips` (upload + check), `GET /api/clips/{id}/frame?index=`, `POST /api/clips/{id}/analyze`
+(cone marks + distance), `GET /api/clips/{id}/result`, `DELETE /api/clips/{id}`.
+
 ## Filming rules (the math assumes all of these)
 
 - Phone on a tripod, level, perpendicular to the running lane. Not panning.
@@ -53,7 +69,7 @@ the pose step reads for a given file format.
 
 ## Pipeline
 
-1. `pose.py`: RTMPose body-with-feet (Halpe-26) through `rtmlib`. **Untested on real footage.**
+1. `pose.py`: RTMPose body-with-feet (Halpe-26) through `rtmlib`. Smoke-tested on real footage; not validated.
    Heel/toe points are required; 17-point COCO models will not work.
 2. `filters.py`: low-confidence points interpolated, then zero-phase Butterworth (15 Hz for
    angles, 30 Hz for event timing). One-Euro is included but lags, so it biases timing.
