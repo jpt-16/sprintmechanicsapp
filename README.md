@@ -43,6 +43,19 @@ least 3 clips out of tuning and report final numbers on those only.
 `python -m sprintlab.frames clip.mp4` checks that frame numbers in the labelling tool match what
 the pose step reads for a given file format.
 
+## Validation harness (tools/validate)
+
+```bash
+python -m tools.validate clips/ clips/labels.csv --md report.md          # pose runs once, then is cached
+python -m tools.validate clips/ clips/labels.csv --md report.md --det-params '{"rel_speed_thr": 0.3}'   # re-run in seconds
+```
+
+`labels.csv` columns: `clip, side, touchdown_frame, toe_off_frame` (see `tools/labels.example.csv`). Frames are
+indices in the original video, touchdown = first frame on the ground, toe-off = first frame off it. The report gives
+mean, mean-absolute and max error in frames and ms for touchdown, toe-off and ground contact time (overall and per clip),
+and step-count mismatches. Errors are detected minus label. Keypoints are cached in `runs/validate_cache`, keyed on the
+video file and pose mode. Reports with fewer than 10 clips or 40 matched contacts are marked as a small sample.
+
 ## Quality gates and API
 
 Every clip is checked before analysis (`python -m sprintlab.clipcheck clip.mp4`): measured fps, repeated
