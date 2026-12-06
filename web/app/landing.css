@@ -1,0 +1,50 @@
+.lp{--max:1040px;background:var(--bg);min-height:100dvh}
+.lp .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+.lp header.top{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
+.lp .brand{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:800;letter-spacing:-.02em;color:var(--ink);text-decoration:none}
+.lp .status{font-size:14px;color:var(--mute)}
+.lp .hero{display:grid;gap:40px;padding:36px 0 72px;align-items:center}
+@media (min-width:900px){.lp .hero{grid-template-columns:1.05fr 1fr;padding:72px 0 96px}}
+.lp h1.big{font-size:clamp(40px,7.4vw,76px);font-weight:800;line-height:.98;letter-spacing:-.045em;margin:0 0 20px;max-width:12ch}
+.lp .lede{font-size:19px;line-height:1.5;max-width:46ch;color:#2B3A48;margin:0 0 28px}
+.lp .go{display:inline-flex;align-items:center;min-height:54px;padding:0 26px;border-radius:14px;background:var(--ink);color:#fff;font-weight:700;font-size:17px;text-decoration:none}
+.lp .go:active{transform:scale(.97)}
+.lp .go:focus-visible,.lp a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.lp .go.quiet{background:transparent;color:var(--ink);border:1px solid #C3CDD6;margin-left:10px}
+.ruler{margin:0;background:#fff;border-radius:22px;padding:18px 18px 16px;box-shadow:0 1px 0 var(--line),0 24px 60px -30px rgba(15,27,38,.35)}
+.ruler svg{display:block;width:100%;height:auto;margin-top:6px}
+.ruler .edge,.ruler .body{transition:x .45s cubic-bezier(.2,.9,.3,1),width .45s cubic-bezier(.2,.9,.3,1)}
+@media (prefers-reduced-motion:reduce){.ruler .edge,.ruler .body{transition:none}}
+.rates{display:flex;gap:6px;background:#EDF1F3;border-radius:12px;padding:4px}
+.rates button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font-weight:700;font-variant-numeric:tabular-nums;color:var(--mute)}
+.rates button span{font-weight:500;font-size:13px}
+.rates button[aria-checked=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,27,38,.2)}
+.read{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0 0}
+.read div{min-width:0}.read dt{font-size:12.5px;color:var(--mute);line-height:1.25}
+.read dd{margin:2px 0 0;font-size:24px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ruler figcaption{margin-top:12px;font-size:13.5px;line-height:1.45;color:var(--mute);max-width:60ch}
+.lp section.band{border-top:1px solid var(--line);padding:56px 0}
+.lp .band h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.035em;line-height:1.05;margin:0 0 26px;max-width:20ch}
+.lp .seq{list-style:none;margin:0;padding:0;display:grid;gap:28px}
+@media (min-width:760px){.lp .seq{grid-template-columns:repeat(4,1fr);gap:20px}}
+.lp .seq li{position:relative;padding-top:34px;border-top:3px solid var(--ink)}
+.lp .seq li::before{content:"";position:absolute;top:-10px;left:0;border:9px solid transparent;border-bottom:15px solid var(--orange);border-top:0;transform:translateY(-3px)}
+.lp .seq b{display:block;font-size:18px;margin-bottom:4px;letter-spacing:-.01em}
+.lp .seq span{color:var(--mute);font-size:15px;line-height:1.45}
+.lp .metrics{columns:2;column-gap:32px;list-style:none;padding:0;margin:0;font-size:18px;font-weight:600;max-width:640px}
+@media (max-width:520px){.lp .metrics{columns:1}}
+.lp .metrics li{padding:11px 0;border-bottom:1px solid var(--line);break-inside:avoid}
+.lp .limits{display:grid;gap:22px 48px;margin:0}
+@media (min-width:760px){.lp .limits{grid-template-columns:240px 1fr}}
+.lp .limits dt{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.lp .limits dd{margin:0 0 6px;color:#2B3A48;font-size:16px;line-height:1.5;max-width:60ch}
+.lp footer{border-top:1px solid var(--line);padding:28px 0 48px;color:var(--mute);font-size:14px}
+.lp footer a{color:var(--blue);font-weight:600}
+.lp .tracked{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.lp .tracked li{display:grid;gap:2px 24px;padding:14px 0;border-bottom:1px solid var(--line)}
+@media (min-width:760px){.lp .tracked li{grid-template-columns:260px 1fr 190px;align-items:baseline}}
+.lp .tracked b{font-size:17px;letter-spacing:-.01em}
+.lp .tracked span{color:#2B3A48;font-size:15.5px;line-height:1.45}
+.lp .tracked em{font-style:normal;font-size:13.5px;color:var(--mute)}
+.lp .after{margin:18px 0 0;max-width:68ch;font-size:15px;color:var(--mute)}
+.lp .after b{color:var(--ink)}
